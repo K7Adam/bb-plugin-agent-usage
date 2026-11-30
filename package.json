@@ -33,10 +33,10 @@
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "hono": "^4.13.19",
+    "hono": "^4.13.23",
     "typescript": "^7.0.2"
   }
 }
