@@ -17,6 +17,11 @@ export const CACHE_MS = 110_000;
 /** A manual refresh inside this window returns the result it would repeat. */
 export const MIN_REFRESH_MS = 30_000;
 
+/** How long background reads reuse a result that was not ok: doubles per failure in a row, up to CACHE_MS. */
+export function backoffMs(failures: number): number {
+  return Math.min(CACHE_MS, MIN_REFRESH_MS * 2 ** Math.max(0, failures - 1));
+}
+
 const accountKey = z.string().min(1).nullable().default(null);
 const plan = z.object({ id: z.string().min(1), multiplier: z.number().int().positive().nullable() });
 // `usageLimits` returns a bare `{ status }` for not_installed, unauthenticated
@@ -102,6 +107,22 @@ function errorMessage(error: unknown): string {
 export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.now): void {
   const cache = new Map<string, Observation>();
   const inFlight = new Map<string, Promise<Observation>>();
+  // Reads that did not return ok usage, per resource: when, how many in a
+  // row, what they returned and the last message logged.
+  const failures = new Map<string, { at: number; count: number; observation: Observation; logged: string | null }>();
+
+  function recordFailure(resourceId: string, observation: Observation, cause: string | null): Observation {
+    const previous = failures.get(resourceId);
+    const logged = previous?.logged ?? null;
+    if (cause !== null && cause !== logged) bb.log.warn(`Usage of ${resourceId} could not be read: ${cause}`);
+    failures.set(resourceId, {
+      at: now(),
+      count: (previous?.count ?? 0) + 1,
+      observation,
+      logged: cause ?? logged,
+    });
+    return observation;
+  }
 
   async function usageProviders(hostId: string): Promise<Set<string>> {
     const providers = await bb.sdk.providers.list({ hostId, capability: "usage" });
@@ -125,6 +146,9 @@ export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.no
 
     const age = previous?.usage.status === "ok" && previous.observedAt !== null ? now() - previous.observedAt : Infinity;
     if (age < (refresh ? MIN_REFRESH_MS : CACHE_MS)) return previous as Observation;
+    // While reads keep failing, background reads wait; a manual refresh tries again.
+    const failure = failures.get(resourceId);
+    if (!refresh && failure !== undefined && now() - failure.at < backoffMs(failure.count)) return failure.observation;
 
     try {
       const limits = await bb.sdk.system.usageLimits({ hostId, providerId, refresh });
@@ -152,9 +176,14 @@ export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.no
         },
       });
       cache.set(resourceId, observation);
-      return observation;
-    } catch {
-      return unavailable("Usage could not be collected from this machine.");
+      if (observation.usage.status === "ok") {
+        failures.delete(resourceId);
+        return observation;
+      }
+      const message = observation.usage.status === "error" ? observation.usage.message : null;
+      return recordFailure(resourceId, observation, message);
+    } catch (error) {
+      return recordFailure(resourceId, unavailable("Usage could not be collected from this machine."), errorMessage(error));
     }
   }
 
@@ -191,6 +220,7 @@ export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.no
         const resources = perHost.flat();
         const live = new Set(resources.map((resource) => resource.id));
         for (const key of cache.keys()) if (!live.has(key)) cache.delete(key);
+        for (const key of failures.keys()) if (!live.has(key)) failures.delete(key);
         return { resources };
       },
       async [GET_RESOURCE]({ resourceId, refresh }) {

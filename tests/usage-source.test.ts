@@ -156,3 +156,44 @@ test("listResources skips disconnected and ephemeral hosts and survives a failin
     ["host_1", "host_4"],
   );
 });
+
+test("a failing read is logged once and retried with a growing backoff", async () => {
+  const { handlers, calls, warnings, advance } = setup({}, ["devin-cli"], {
+    usageLimits: async () => {
+      throw new Error("bridge crashed");
+    },
+  });
+  const first = await get(handlers, "devin-cli", false);
+  assert.equal(first.usage.status, "error");
+  assert.equal(calls.length, 1);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0] ?? "", /bridge crashed/);
+  await get(handlers, "devin-cli", false);
+  assert.equal(calls.length, 1);
+  advance(MIN_REFRESH_MS);
+  await get(handlers, "devin-cli", false);
+  assert.equal(calls.length, 2);
+  // Second failure in a row: the wait doubles, and the same message is not logged again.
+  advance(MIN_REFRESH_MS);
+  await get(handlers, "devin-cli", false);
+  assert.equal(calls.length, 2);
+  advance(MIN_REFRESH_MS);
+  await get(handlers, "devin-cli", false);
+  assert.equal(calls.length, 3);
+  assert.equal(warnings.length, 1);
+  // A manual refresh always tries again.
+  await get(handlers, "devin-cli", true);
+  assert.equal(calls.length, 4);
+});
+
+test("an error status from the provider is not asked again on every read", async () => {
+  const { handlers, calls, advance } = setup({
+    "devin-cli": { status: "error", accountEmail: null, planLabel: null, message: "Devin usage request failed (HTTP 503)." },
+  });
+  for (let read = 0; read < 5; read += 1) {
+    const result = await get(handlers, "devin-cli", false);
+    assert.equal(result.usage.status, "error");
+    advance(1_000);
+  }
+  assert.equal(calls.length, 1);
+});
