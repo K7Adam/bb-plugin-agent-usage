@@ -56,7 +56,7 @@ test("optionOf returns a known option or the default", () => {
   assert.equal(optionOf("overlaySize", "large"), "large");
   assert.equal(optionOf("overlaySize", "huge"), "comfortable");
   assert.equal(optionOf("overlayPosition", undefined), "bottom-right");
-  assert.equal(optionOf("overlayHeadline", 7), "weekly");
+  assert.equal(optionOf("overlayHeadline", 7), "tightest");
 });
 
 type Validated = { issues?: readonly { message: string }[] };

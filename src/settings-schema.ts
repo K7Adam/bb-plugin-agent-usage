@@ -121,7 +121,7 @@ export const SETTINGS = {
   },
   overlayPosition: {
     type: "select",
-    label: "Usage pill position (default)",
+    label: "Pill · start position",
     description:
       "Where the pill starts on a device that has not been arranged yet. Dragging the pill, or picking a zone in the preview, stores the position on that device only, separately for desktop and mobile.",
     options: [...POSITIONS],
@@ -137,7 +137,7 @@ export const SETTINGS = {
   },
   overlayOrientation: {
     type: "select",
-    label: "Usage pill orientation",
+    label: "Pill · orientation",
     options: [...ORIENTATIONS],
     experimental_optionLabels: {
       horizontal: "Horizontal",
@@ -147,7 +147,7 @@ export const SETTINGS = {
   },
   overlaySize: {
     type: "select",
-    label: "Usage pill size",
+    label: "Pill · size",
     options: [...SIZES],
     experimental_optionLabels: {
       compact: "Compact",
@@ -206,39 +206,41 @@ export const SETTINGS = {
   },
   overlayShowPercent: {
     type: "boolean",
-    label: "Show percent next to rings",
-    description: "Display the remaining quota as a number beside each ring. Floating pill only.",
+    label: "Pill · percent next to rings",
+    description: "Show the share left as a number beside each ring of the floating pill.",
     default: false,
   },
   overlayHeadline: {
     type: "select",
-    label: "Usage headline window",
-    description: "Which limit window drives each ring.",
+    label: "Window that drives each ring",
+    description:
+      "Tightest: the window with the least left, so a ring answers whether you can keep working on that provider. Weekly and first are for people who want a fixed window.",
     options: [...HEADLINES],
     experimental_optionLabels: {
+      tightest: "Tightest window (least left)",
       weekly: "Weekly window (or first)",
-      tightest: "Tightest window",
       first: "First window",
     },
-    default: "weekly",
+    default: "tightest",
   },
   overlayWarnBelow: {
     type: "number",
-    label: "Warn below (% remaining)",
-    description: "Windows at or below this show amber.",
+    label: "Warn below (% left)",
+    description: "Rings and rows at or below this share left turn amber.",
     experimental_schema: rangeSchema("overlayWarnBelow"),
     default: 20,
   },
   overlayCritBelow: {
     type: "number",
-    label: "Critical below (% remaining)",
-    description: "Windows at or below this show red and can pulse.",
+    label: "Critical below (% left)",
+    description: "Rings and rows at or below this share left turn red and get a ! badge. A used-up window always counts as critical.",
     experimental_schema: rangeSchema("overlayCritBelow"),
     default: 5,
   },
   overlayOpacity: {
     type: "select",
-    label: "Usage pill opacity",
+    label: "Pill · background opacity",
+    description: "How much of the page shows through the pill's background. Rings and text stay solid.",
     options: [...OPACITIES],
     experimental_optionLabels: {
       "100": "Solid (100%)",
@@ -250,19 +252,20 @@ export const SETTINGS = {
   },
   overlayPulseCritical: {
     type: "boolean",
-    label: "Pulse critical chips",
-    description: "Chips at or below the critical threshold pulse gently. Floating pill only.",
+    label: "Pill · pulse critical rings",
+    description:
+      "Rings at or below the critical threshold pulse three times when they get there. Off when the system asks for reduced motion.",
     default: false,
   },
   overlayMobileCompact: {
     type: "boolean",
-    label: "Compact on small screens",
-    description: "Shrink the pill to its compact size on viewports ≤ 520px (phones, narrow windows).",
+    label: "Pill · compact on small screens",
+    description: "Shrink the pill to its compact size on viewports up to 520px wide (phones, narrow windows).",
     default: true,
   },
   overlayDock: {
     type: "string",
-    label: "Custom dock position (default)",
+    label: "Pill · start dock",
     description:
       "Starting dock for a device that has not been arranged yet, format edge:fraction (e.g. right:0.62). Dragging no longer writes it: each device keeps its own position.",
     experimental_schema: patternSchema(DOCK_PATTERN, "Use edge:fraction, e.g. right:0.62, or leave it empty.", true),

@@ -18,7 +18,7 @@ test("empty settings give the schema defaults", () => {
       iconMode: "icon",
       iconTone: "auto",
       showPercent: false,
-      headlineMode: "weekly",
+      headlineMode: "tightest",
       warnBelow: 20,
       critBelow: 5,
       opacity: 100,
@@ -37,7 +37,7 @@ test("unknown options fall back to their defaults", () => {
   const parsed = config({ overlaySize: "huge", overlayColorMode: 3, overlayHeadline: "daily", overlayIconTone: null });
   assert.equal(parsed.size, "comfortable");
   assert.equal(parsed.colorMode, "adaptive");
-  assert.equal(parsed.headlineMode, "weekly");
+  assert.equal(parsed.headlineMode, "tightest");
   assert.equal(parsed.iconTone, "auto");
   assert.equal(parseOverlayConfig({}, { dock: "", position: "middle" }, "desktop").position, "bottom-right");
 });
