@@ -7,13 +7,14 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
+import packageJson from "../../package.json" with { type: "json" };
 import { clampPercent, usageError, type ProviderUsageResult, type UsageWindow } from "../usage-types.ts";
 
 const DEFAULT_API_SERVER = "https://server.codeium.com";
 const GET_USER_STATUS = "/exa.seat_management_pb.SeatManagementService/GetUserStatus";
 const REQUEST_TIMEOUT_MS = 15_000;
 const CLIENT_NAME = "bb-plugin-agent-usage";
-const CLIENT_VERSION = "0.1.1";
+const CLIENT_VERSION = packageJson.version;
 
 export interface DevinCredentials {
   apiKey: string;
