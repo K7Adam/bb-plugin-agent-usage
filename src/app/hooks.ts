@@ -1,6 +1,6 @@
 // React hooks shared by the usage displays and the settings section.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   experimental_usePluginId,
   useRealtimeConnectionState,
@@ -121,7 +121,14 @@ export function useOverlayConfig(): OverlayConfig {
   const form = useFormFactor();
   // The shared settings only seed a device that has no position of its own.
   const [layout, setLayout] = useDeviceLayout(form, fallbackLayout(values));
-  return { ...parseOverlayConfig(values, layout, form), setLayout };
+  // Keyed on the settings' content, not their identity, so the config (and the
+  // memoized rows that take it as a prop) stay the same until a setting changes.
+  // valuesKey stands for values in the dependency list.
+  const valuesKey = JSON.stringify(values ?? null);
+  return useMemo(
+    () => ({ ...parseOverlayConfig(values, layout, form), setLayout }),
+    [valuesKey, layout, form, setLayout],
+  );
 }
 
 let sharedStore: UsageStore | null = null;
