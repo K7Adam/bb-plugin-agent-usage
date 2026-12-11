@@ -117,3 +117,12 @@ test("the refresh interval stays within 1 minute and 1 day, 0 keeps polling off"
   assert.equal(config({ overlayRefreshMinutes: 0 }).minutes, 0);
   assert.equal(config({ overlayRefreshMinutes: 2.5 }).minutes, 2.5);
 });
+
+test("toggleProvider ignores ids of providers that are no longer installed", () => {
+  const all = ["a", "b", "c"];
+  // 'x' is stale: turning b on must not count it and show c, which is off.
+  assert.equal(toggleProvider(new Set(["a", "x"]), all, "b"), "a,b");
+  // Turning a off must not leave only the stale id, which would hide everything.
+  assert.equal(toggleProvider(new Set(["a", "x"]), all, "a"), "");
+  assert.equal(toggleProvider(new Set(["a", "b", "x"]), all, "c"), "");
+});

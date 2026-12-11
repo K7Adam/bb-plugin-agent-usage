@@ -104,10 +104,11 @@ export function parseOverlayConfig(values: SettingValues, layout: DeviceLayout, 
   };
 }
 
-/** The filter setting after toggling `id`: "" when every installed provider is on. */
+/** The filter setting after toggling `id`: "" when every installed provider is on.
+ * Ids of providers that are no longer installed are dropped. */
 export function toggleProvider(selected: ReadonlySet<string> | null, allIds: readonly string[], id: string): string {
-  const next = new Set(selected ?? allIds);
+  const next = new Set(selected === null ? allIds : allIds.filter((known) => selected.has(known)));
   if (next.has(id)) next.delete(id);
   else next.add(id);
-  return next.size === allIds.length ? "" : [...next].join(",");
+  return next.size === 0 || allIds.every((known) => next.has(known)) ? "" : [...next].join(",");
 }
