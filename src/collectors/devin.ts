@@ -138,8 +138,19 @@ function numberOf(value: unknown): number | null {
   return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
 }
 
+const DAY_MS = 86_400_000;
+/** Above this a reset time is in milliseconds: 1e11 seconds is the year 5138. */
+const MILLISECONDS_FROM = 1e11;
+
+/** The reset time as ISO text, or null when it is not a plausible reset of a current window. */
+export function resetTimeOf(resetUnix: number, now: number): string | null {
+  const ms = resetUnix >= MILLISECONDS_FROM ? resetUnix : resetUnix * 1000;
+  if (ms < now - DAY_MS || ms > now + 400 * DAY_MS) return null;
+  return new Date(ms).toISOString();
+}
+
 /** Maps a GetUserStatus response onto bb's usage windows. */
-export function mapDevinUserStatus(body: unknown): ProviderUsageResult {
+export function mapDevinUserStatus(body: unknown, now = Date.now()): ProviderUsageResult {
   const userStatus = record(record(body).userStatus);
   const planStatus = record(userStatus.planStatus);
   const planInfo = record(planStatus.planInfo);
@@ -157,7 +168,7 @@ export function mapDevinUserStatus(body: unknown): ProviderUsageResult {
       id,
       label: id === "daily" ? "Daily quota" : "Weekly quota",
       usedPercent: clampPercent(100 - remaining),
-      resetsAt: new Date(resetUnix * 1000).toISOString(),
+      resetsAt: resetTimeOf(resetUnix, now),
       kind: id,
       model: null,
     });

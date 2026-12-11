@@ -3,6 +3,9 @@ import test from "node:test";
 
 import { devinCredentialPaths, mapDevinUserStatus, parseDevinCredentials, readDevinUsage } from "../src/collectors/devin.ts";
 
+// The day before the daily reset in proStatus.
+const PRO_NOW = Date.parse("2026-10-19T12:00:00Z");
+
 const proStatus = {
   userStatus: {
     email: "dev@example.com",
@@ -30,7 +33,7 @@ test("defaults the server and refuses non-https servers", () => {
 });
 
 test("maps daily and weekly quota to used percent with reset times", () => {
-  const result = mapDevinUserStatus(proStatus);
+  const result = mapDevinUserStatus(proStatus, PRO_NOW);
   assert.equal(result.supported, true);
   if (!result.supported || result.usage.status !== "ok") assert.fail("expected ok usage");
   assert.equal(result.usage.planLabel, "Pro");
@@ -47,7 +50,7 @@ test("maps daily and weekly quota to used percent with reset times", () => {
 test("an omitted percent with a reset time means nothing is left", () => {
   const status = structuredClone(proStatus);
   delete (status.userStatus.planStatus as Record<string, unknown>).weeklyQuotaRemainingPercent;
-  const result = mapDevinUserStatus(status);
+  const result = mapDevinUserStatus(status, PRO_NOW);
   if (!result.supported || result.usage.status !== "ok") assert.fail("expected ok usage");
   assert.equal(result.usage.windows[1]?.usedPercent, 100);
 });
@@ -165,4 +168,20 @@ test("an api_server_url that is present but unusable never falls back to the def
 test("lines inside a multi-line string are not read as keys or tables", () => {
   const toml = 'note = """\n[not a table]\napi_server_url = "https://evil.example"\n"""\nwindsurf_api_key = "k"\n';
   assert.deepEqual(parseDevinCredentials(toml), { apiKey: "k", apiServerUrl: "https://server.codeium.com" });
+});
+
+test("reset timestamps in milliseconds or out of range do not break the read", () => {
+  const now = Date.parse("2026-12-11T12:00:00Z");
+  const withWeeklyReset = (value: string) => {
+    const status = structuredClone(proStatus);
+    status.userStatus.planStatus.weeklyQuotaResetAtUnix = value;
+    const result = mapDevinUserStatus(status, now);
+    if (!result.supported || result.usage.status !== "ok") assert.fail(`expected ok usage for ${value}`);
+    return result.usage.windows.find((window) => window.id === "weekly");
+  };
+  assert.equal(withWeeklyReset("1797000000")?.resetsAt, "2026-12-11T14:40:00.000Z");
+  assert.equal(withWeeklyReset("1797000000000")?.resetsAt, "2026-12-11T14:40:00.000Z");
+  assert.equal(withWeeklyReset("1e13")?.resetsAt, null);
+  assert.equal(withWeeklyReset("1e13")?.usedPercent, 33);
+  assert.equal(withWeeklyReset("2000000000")?.resetsAt, null);
 });
