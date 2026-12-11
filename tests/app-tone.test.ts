@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { chipsOf, headline, providerTabs, remaining } from "../src/app/model.ts";
-import { COLORS, iconToneOf, severity, tone, usedTone, type ToneConfig } from "../src/app/tone.ts";
+import { COLORS, iconToneOf, severity, severityTitle, tone, usedTone, type ToneConfig } from "../src/app/tone.ts";
 import { COLOR_MODES } from "../src/settings-schema.ts";
 import { entry } from "./fixtures.ts";
+
+const DEFAULT_THRESHOLDS = { warnBelow: 20, critBelow: 5 };
 
 const cfg = (overrides: Partial<ToneConfig> = {}): ToneConfig => ({
   colorMode: "adaptive",
@@ -42,12 +44,12 @@ test("iconToneOf follows the ring mode on auto", () => {
   assert.equal(iconToneOf({ iconTone: "ring", colorMode: "monochrome" }), "ring");
 });
 
-test("severity marks a provider by its fullest window", () => {
+test("severity marks a provider by its fullest window (default thresholds: 80 and 95 % used)", () => {
   const window = (usedPercent: number) => ({ label: "Weekly", usedPercent, resetsAt: null });
-  assert.equal(severity(entry({ windows: [window(50), window(79)] })), null);
-  assert.equal(severity(entry({ windows: [window(50), window(80)] })), "warning");
-  assert.equal(severity(entry({ windows: [window(95)] })), "critical");
-  assert.equal(severity(entry({ status: "error", windows: [window(99)] })), null);
+  assert.equal(severity(entry({ windows: [window(50), window(79)] }), DEFAULT_THRESHOLDS), null);
+  assert.equal(severity(entry({ windows: [window(50), window(80)] }), DEFAULT_THRESHOLDS), "warning");
+  assert.equal(severity(entry({ windows: [window(95)] }), DEFAULT_THRESHOLDS), "critical");
+  assert.equal(severity(entry({ status: "error", windows: [window(99)] }), DEFAULT_THRESHOLDS), null);
 });
 
 test("remaining rounds and clamps the share left", () => {
@@ -82,7 +84,7 @@ test("providerTabs: one tab per provider with its worst severity", () => {
     entry({ key: "a", windows: window(10) }),
     entry({ key: "b", providerId: "codex", displayName: "Codex", windows: window(85) }),
     entry({ key: "c", hostId: "host_2", windows: window(97) }),
-  ]);
+  ], DEFAULT_THRESHOLDS);
   assert.deepEqual(
     tabs.map((tab) => [tab.providerId, tab.severity]),
     [
@@ -90,4 +92,25 @@ test("providerTabs: one tab per provider with its worst severity", () => {
       ["codex", "warning"],
     ],
   );
+});
+
+test("severity follows the configured thresholds", () => {
+  const provider = (usedPercent: number) => entry({ windows: [{ label: "Weekly", usedPercent, resetsAt: null }] });
+  const custom = { warnBelow: 40, critBelow: 10 };
+  assert.equal(severity(provider(59), custom), null);
+  assert.equal(severity(provider(60), custom), "warning");
+  assert.equal(severity(provider(90), custom), "critical");
+  const off = { warnBelow: 0, critBelow: 0 };
+  assert.equal(severity(provider(99), off), null);
+  assert.equal(severity(provider(100), off), "critical");
+  assert.equal(severityTitle("Codex", "warning", custom), "Codex: an account usage window is at least 60% used.");
+  assert.equal(severityTitle("Codex", "critical", custom), "Codex: an account usage window is at least 90% used.");
+});
+
+test("providerTabs rank severity by the configured thresholds", () => {
+  const tabs = providerTabs([entry({ windows: [{ label: "Weekly", usedPercent: 70, resetsAt: null }] })], {
+    warnBelow: 40,
+    critBelow: 10,
+  });
+  assert.equal(tabs[0]?.severity, "warning");
 });

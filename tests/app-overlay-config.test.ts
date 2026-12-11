@@ -100,3 +100,13 @@ test("toggleProvider writes the visible ids, empty when all are on", () => {
   assert.equal(toggleProvider(null, all, "codex"), "claude-code,devin-cli");
   assert.equal(toggleProvider(new Set(["claude-code", "devin-cli"]), all, "codex"), "");
 });
+
+test("thresholds of 0 are valid and every threshold is clamped to 0..100", () => {
+  const zero = config({ overlayWarnBelow: 0, overlayCritBelow: 0 });
+  assert.equal(zero.warnBelow, 0);
+  assert.equal(zero.critBelow, 0);
+  assert.equal(config({ overlayWarnBelow: -5 }).warnBelow, 0);
+  assert.equal(config({ overlayWarnBelow: 150 }).warnBelow, 100);
+  assert.equal(config({ overlayWarnBelow: "x" }).warnBelow, 20);
+  assert.equal(config({ overlayCritBelow: Number.NaN }).critBelow, 5);
+});

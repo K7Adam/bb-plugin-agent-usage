@@ -4,6 +4,7 @@
 import { placementFor, type DeviceLayout, type FormFactor } from "../device-layout.ts";
 import { parseDock, type Dock } from "../overlay-math.ts";
 import {
+  numberOf,
   optionOf,
   SETTINGS,
   type ColorMode,
@@ -83,8 +84,8 @@ export function parseOverlayConfig(values: SettingValues, layout: DeviceLayout, 
     iconTone: optionOf("overlayIconTone", values?.overlayIconTone),
     showPercent: values?.overlayShowPercent === true,
     headlineMode: optionOf("overlayHeadline", values?.overlayHeadline),
-    warnBelow: Number(values?.overlayWarnBelow ?? SETTINGS.overlayWarnBelow.default) || SETTINGS.overlayWarnBelow.default,
-    critBelow: Number(values?.overlayCritBelow ?? SETTINGS.overlayCritBelow.default) || SETTINGS.overlayCritBelow.default,
+    warnBelow: numberOf("overlayWarnBelow", values?.overlayWarnBelow),
+    critBelow: numberOf("overlayCritBelow", values?.overlayCritBelow),
     opacity: Math.min(100, Math.max(20, Number(values?.overlayOpacity ?? 100) || 100)),
     providers: parseProviderFilter(values?.overlayProviders),
     pulseCritical: values?.overlayPulseCritical === true,

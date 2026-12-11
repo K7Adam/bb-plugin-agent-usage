@@ -57,17 +57,22 @@ export function severityRank(severity: Severity | null): number {
   return severity === null ? 0 : SEVERITY[severity].rank;
 }
 
-export function severity(provider: Pick<ProviderEntry, "status" | "windows">): Severity | null {
+export type Thresholds = Pick<ToneConfig, "warnBelow" | "critBelow">;
+
+/** The worst window of a provider against the configured thresholds, with the same rule as tone(). */
+export function severity(provider: Pick<ProviderEntry, "status" | "windows">, cfg: Thresholds): Severity | null {
   if (provider.status !== "ok") return null;
   const worst = Math.max(0, ...provider.windows.map((w) => w.usedPercent));
-  if (worst >= 95) return "critical";
-  if (worst >= 80) return "warning";
+  const left = 100 - worst;
+  if (left <= cfg.critBelow) return "critical";
+  if (left <= cfg.warnBelow) return "warning";
   return null;
 }
 
 /** Tooltip of a provider tab that carries a severity dot. */
-export function severityTitle(displayName: string, sev: Severity): string {
-  return `${displayName}: an account usage window is at least ${sev === "critical" ? "95" : "80"}% used.`;
+export function severityTitle(displayName: string, sev: Severity, cfg: Thresholds): string {
+  const used = 100 - (sev === "critical" ? cfg.critBelow : cfg.warnBelow);
+  return `${displayName}: an account usage window is at least ${used}% used.`;
 }
 
 /** Resolves the effective icon tone: "auto" follows the ring mode. */

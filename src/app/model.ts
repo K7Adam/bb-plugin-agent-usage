@@ -3,7 +3,7 @@
 
 import type { HostIssue } from "../usage-dedupe.ts";
 import type { Headline } from "../settings-schema.ts";
-import { severity, severityRank, type Severity } from "./tone.ts";
+import { severity, severityRank, type Severity, type Thresholds } from "./tone.ts";
 
 export interface UsageWindow {
   label: string;
@@ -105,10 +105,10 @@ export interface ProviderTab {
 }
 
 /** Popup tab model: one tab per unique providerId (like the built-in panel). */
-export function providerTabs(providers: readonly ProviderEntry[]): ProviderTab[] {
+export function providerTabs(providers: readonly ProviderEntry[], thresholds: Thresholds): ProviderTab[] {
   const seen = new Map<string, ProviderTab>();
   for (const provider of providers) {
-    const sev = severity(provider);
+    const sev = severity(provider, thresholds);
     const found = seen.get(provider.providerId);
     if (found === undefined) {
       seen.set(provider.providerId, {

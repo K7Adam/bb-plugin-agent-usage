@@ -264,3 +264,25 @@ export function optionOf<K extends SelectKey>(key: K, value: unknown): OptionOf<
   }
   return parser.parse(value) as OptionOf<K>;
 }
+
+/** Allowed range of each number setting. */
+export const NUMBER_RANGES = {
+  overlayRefreshMinutes: { min: 0, max: 1440 },
+  overlayWarnBelow: { min: 0, max: 100 },
+  overlayCritBelow: { min: 0, max: 100 },
+} as const satisfies Partial<Record<SettingKey, { min: number; max: number }>>;
+
+type NumberKey = keyof typeof NUMBER_RANGES;
+
+const finiteNumber = z.pipe(
+  z.union([z.number(), z.pipe(z.string().check(z.trim(), z.minLength(1)), z.transform(Number))]),
+  z.number(),
+);
+
+/** A number setting clamped to its range, or the setting's default when missing or not a number. */
+export function numberOf(key: NumberKey, value: unknown): number {
+  const parsed = finiteNumber.safeParse(value);
+  if (!parsed.success) return SETTINGS[key].default;
+  const { min, max } = NUMBER_RANGES[key];
+  return Math.min(max, Math.max(min, parsed.data));
+}

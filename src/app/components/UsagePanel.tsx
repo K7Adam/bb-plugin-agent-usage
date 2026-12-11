@@ -168,7 +168,7 @@ export function UsagePanel({
   onClose: () => void;
 }) {
   const allProviders = snapshot?.providers ?? [];
-  const uniqueProviders = providerTabs(allProviders);
+  const uniqueProviders = providerTabs(allProviders, config);
   const multiHost = new Set(allProviders.map((provider) => provider.hostId)).size > 1;
   const hostLabel =
     [...new Set(allProviders.map((provider) => provider.hostName))].filter(Boolean).join(" · ") || null;
@@ -205,7 +205,7 @@ export function UsagePanel({
                   key={provider.providerId}
                   type="button"
                   role="tab"
-                  title={sev === null ? provider.displayName : severityTitle(provider.displayName, sev)}
+                  title={sev === null ? provider.displayName : severityTitle(provider.displayName, sev, config)}
                   aria-label={provider.displayName}
                   aria-selected={selected}
                   onClick={() => setTab(selected ? null : provider.providerId)}
