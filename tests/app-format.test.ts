@@ -68,3 +68,13 @@ test("statusText and issueText cover every status", () => {
   assert.equal(issueText({ host: "OMEN", status: "expired" }), "OMEN: session expired");
   assert.equal(issueText({ host: "OMEN", status: "error" }), "OMEN: usage not read");
 });
+
+test("shortLabel abbreviates Daily and Weekly labels", () => {
+  assert.equal(shortLabel("Daily quota"), "1d");
+  assert.equal(shortLabel("Weekly quota"), "7d");
+  assert.equal(shortLabel("Weekly"), "7d");
+  assert.equal(shortLabel("Gemini Models · Weekly"), "7d · Gemini Models");
+  assert.equal(shortLabel("Weekly · Opus"), "7d · Opus");
+  assert.equal(shortLabel("1 day"), "1d");
+  assert.equal(shortLabel("Weekend promo"), "Weekend promo");
+});

@@ -45,8 +45,8 @@ export function resetLong(resetsAt: string | null, now = Date.now()): string | n
 
 function abbreviation(part: string): string | null {
   if (/^(five[- ]?hour|5[- ]?h(ours?)?)\b/i.test(part)) return "5h";
-  if (/^(week|7[- ]?d(ays?)?)\b/i.test(part)) return "7d";
-  if (/^(dail|1[- ]?d(ay)?)\b/i.test(part)) return "1d";
+  if (/^(week(ly)?|7[- ]?d(ays?)?)\b/i.test(part)) return "7d";
+  if (/^(daily?|1[- ]?d(ays?)?)\b/i.test(part)) return "1d";
   if (/^month/i.test(part)) return "Monthly";
   return null;
 }
