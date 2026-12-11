@@ -1,6 +1,6 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
-import { devinLaunchArgs, DEVIN_DIALECT_ID, DEVIN_PROVIDER_ID, PROVIDER_LABELS } from "./agents.ts";
+import { devinLaunchArgs, DEVIN_DIALECT_ID, DEVIN_PROVIDER_ID, DEVIN_SKILL_ROOTS, PROVIDER_LABELS } from "./agents.ts";
 
 type SkillRoots = { user: string[]; project: string[] };
 type ReasoningLevelId = "none" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -112,11 +112,7 @@ export function registerProviders(bb: BbPluginApi, commands: AgentCommands): voi
     id: DEVIN_PROVIDER_ID,
     dialect: DEVIN_DIALECT_ID,
     icon: "./assets/icons/devin.svg",
-    // `devin skills paths`
-    skillRoots: {
-      user: ["AppData/Roaming/devin/skills", "AppData/Roaming/cognition/skills", ".local/share/devin/skills", ".agents/skills"],
-      project: [".devin/skills", ".cognition/skills", ".agents/skills"],
-    },
+    skillRoots: { user: [...DEVIN_SKILL_ROOTS.user], project: [...DEVIN_SKILL_ROOTS.project] },
     reasoningLevels: DEVIN_REASONING_LEVELS,
     // devin 3000.14 ends the `/compact` turn at once and compacts afterwards
     // (`_cognition.ai/compaction` started/completed, about 13 s later). bb would

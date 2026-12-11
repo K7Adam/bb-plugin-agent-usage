@@ -8,6 +8,12 @@ export const DEVIN_PROVIDER_ID = "devin-cli";
 // grok, omp, opencode).
 export const DEVIN_DIALECT_ID = "devin-cli";
 
+/** Where Devin looks for skills (`devin skills paths`), relative to home or the project. */
+export const DEVIN_SKILL_ROOTS = {
+  user: ["AppData/Roaming/devin/skills", "AppData/Roaming/cognition/skills", ".local/share/devin/skills", ".agents/skills"],
+  project: [".devin/skills", ".cognition/skills", ".agents/skills"],
+} as const;
+
 export const USAGE_PROVIDER_IDS = [DEVIN_PROVIDER_ID] as const;
 export type UsageProviderId = (typeof USAGE_PROVIDER_IDS)[number];
 

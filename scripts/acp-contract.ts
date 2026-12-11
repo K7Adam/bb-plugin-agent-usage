@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
+import { DEVIN_SKILL_ROOTS } from "../src/agents.ts";
 import {
   contractOf,
   diffContracts,
@@ -133,13 +134,9 @@ function versionOf(command: string): string {
 /** Names of the user's own skills, left out of the built-in commands. */
 function userSkillNames(): Set<string> {
   const home = homedir();
-  const roots = [
-    ".agents/skills",
-    ".claude/skills",
-    "AppData/Roaming/devin/skills",
-    "AppData/Roaming/cognition/skills",
-    ".local/share/devin/skills",
-  ].map((root) => path.join(home, root));
+  // Devin's own skill roots, plus .claude/skills, which the check has always
+  // left out as well.
+  const roots = [...DEVIN_SKILL_ROOTS.user, ".claude/skills"].map((root) => path.join(home, root));
   const names = new Set<string>();
   for (const root of roots) {
     if (!existsSync(root)) continue;
