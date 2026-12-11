@@ -259,3 +259,31 @@ export function previewDockAnchor(dock: Dock | null): CSSProperties | null {
       return { left: at, bottom: "6%", transform: "translateX(-50%)" };
   }
 }
+
+export interface PopupTracking {
+  anchor: { dock: Dock | null; position: Position };
+  vp: ViewportBox;
+  /** Live rects of the pill and the popup, or null while either is not mounted. */
+  measure(): { pill: Box; popup: { width: number; height: number } } | null;
+  place(position: { left: number; top: number }): void;
+  requestFrame(callback: () => void): number;
+  cancelFrame(handle: number): void;
+  /** Calls back whenever the popup's size changes; returns the disconnect. */
+  observeSize(onResize: () => void): () => void;
+}
+
+/** Places the popup after the next frame and again whenever its size changes
+ * (a tab switch, data arriving, rows added or removed), so a bottom-anchored
+ * popup never overlaps the pill. Returns the cleanup. */
+export function trackPopup(tracking: PopupTracking): () => void {
+  const compute = () => {
+    const rects = tracking.measure();
+    if (rects !== null) tracking.place(popupPosition(rects.pill, rects.popup, tracking.anchor, tracking.vp));
+  };
+  const frame = tracking.requestFrame(compute);
+  const disconnect = tracking.observeSize(compute);
+  return () => {
+    tracking.cancelFrame(frame);
+    disconnect();
+  };
+}

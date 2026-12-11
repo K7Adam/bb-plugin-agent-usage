@@ -13,7 +13,7 @@ import { SCALE } from "./components/UsageRing.tsx";
 import { useEscape, useMediaQuery, useOverlayConfig, useUsageSnapshot, useViewportSize, useWriteSetting } from "./hooks.ts";
 import { nudgeDock } from "./keyboard-dock.ts";
 import { chipsOf } from "./model.ts";
-import { dockStyle, popupPosition, positionStyle, settleStyle, type Settle } from "./placement.ts";
+import { dockStyle, positionStyle, settleStyle, trackPopup, type Settle } from "./placement.ts";
 import { usePillDrag } from "./use-pill-drag.ts";
 
 export function UsagePill() {
@@ -75,19 +75,31 @@ export function UsagePill() {
 
   // The popup is a fixed-position element clamped to the visible box —
   // computed from live rects (two-pass: hidden, then placed) so it can never
-  // slide off screen, whether the pill is preset-anchored or edge-docked.
+  // slide off screen, whether the pill is preset-anchored or edge-docked. It
+  // is placed again whenever its own size changes.
   const dragging = dragPos !== null;
   useEffect(() => {
     if (!open || dragging) return;
     setPopupPos(null);
-    const compute = () => {
-      const pill = pillRef.current?.getBoundingClientRect();
-      const popup = popupRef.current?.getBoundingClientRect();
-      if (!pill || !popup) return;
-      setPopupPos(popupPosition(pill, popup, { dock: config.dock, position: config.position }, vp));
-    };
-    const raf = requestAnimationFrame(compute);
-    return () => cancelAnimationFrame(raf);
+    return trackPopup({
+      anchor: { dock: config.dock, position: config.position },
+      vp,
+      measure: () => {
+        const pill = pillRef.current?.getBoundingClientRect();
+        const popup = popupRef.current?.getBoundingClientRect();
+        return pill && popup ? { pill, popup } : null;
+      },
+      place: setPopupPos,
+      requestFrame: (callback) => requestAnimationFrame(callback),
+      cancelFrame: (handle) => cancelAnimationFrame(handle),
+      observeSize: (onResize) => {
+        const popup = popupRef.current;
+        if (popup === null || typeof ResizeObserver === "undefined") return () => {};
+        const observer = new ResizeObserver(onResize);
+        observer.observe(popup);
+        return () => observer.disconnect();
+      },
+    });
     // Primitive deps only: config.dock and vp are fresh objects.
   }, [open, dockKey, config.position, dragging, vp.w, vp.h, vp.offX, vp.offY]);
 

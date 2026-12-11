@@ -13,6 +13,7 @@ import {
   settleStyle,
   sheetStyle,
   tooltipAnchor,
+  trackPopup,
   transitionFor,
   type Box,
 } from "../src/app/placement.ts";
@@ -163,4 +164,33 @@ test("a drop's settle style only applies to the viewport it was computed for", (
   assert.equal(settleStyle(settle, fullViewport(1000, 500)), null);
   assert.equal(settleStyle(settle, { ...vp, offY: 40 }), null);
   assert.equal(settleStyle(null, vp), null);
+});
+
+test("the popup is placed again when its height changes", () => {
+  let popup = { width: 300, height: 100 };
+  let onResize: (() => void) | null = null;
+  const frames: (() => void)[] = [];
+  const placed: { left: number; top: number }[] = [];
+  let disconnected = false;
+  const stop = trackPopup({
+    anchor: { dock: null, position: "bottom-right" },
+    vp,
+    measure: () => ({ pill: box(880, 740, 100, 40), popup }),
+    place: (position) => placed.push(position),
+    requestFrame: (callback) => frames.push(callback),
+    cancelFrame: () => {},
+    observeSize: (callback) => {
+      onResize = callback;
+      return () => {
+        disconnected = true;
+      };
+    },
+  });
+  frames[0]?.();
+  assert.deepEqual(placed, [{ left: 680, top: 632 }]);
+  popup = { width: 300, height: 260 };
+  (onResize as (() => void) | null)?.();
+  assert.deepEqual(placed.at(-1), { left: 680, top: 472 });
+  stop();
+  assert.equal(disconnected, true);
 });
