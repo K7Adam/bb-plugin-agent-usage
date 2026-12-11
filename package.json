@@ -38,7 +38,10 @@
     },
     "server": "./server.ts",
     "host": "./src/host.ts",
-    "app": "./app.tsx"
+    "app": "./app.tsx",
+    "skills": [
+      "skills"
+    ]
   },
   "scripts": {
     "test": "node --test tests/*.test.ts",
