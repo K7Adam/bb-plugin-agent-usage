@@ -13,7 +13,7 @@ import { SCALE } from "./components/UsageRing.tsx";
 import { useEscape, useMediaQuery, useOverlayConfig, useUsageSnapshot, useViewportSize, useWriteSetting } from "./hooks.ts";
 import { nudgeDock } from "./keyboard-dock.ts";
 import { chipsOf } from "./model.ts";
-import { dockStyle, popupPosition, positionStyle } from "./placement.ts";
+import { dockStyle, popupPosition, positionStyle, settleStyle, type Settle } from "./placement.ts";
 import { usePillDrag } from "./use-pill-drag.ts";
 
 export function UsagePill() {
@@ -33,8 +33,10 @@ export function UsagePill() {
   const [hiding, setHiding] = useState(false);
   const [popupPos, setPopupPos] = useState<{ left: number; top: number } | null>(null);
   // Style of the just-committed drop target — keeps the pill in place while
-  // the layout write round-trips (otherwise it would jump back first).
-  const [pendingStyle, setPendingStyle] = useState<CSSProperties | null>(null);
+  // the layout write round-trips (otherwise it would jump back first). A drop
+  // onto the spot the pill already had changes no layout, so it also expires
+  // when the viewport changes (settleStyle).
+  const [pending, setPending] = useState<Settle | null>(null);
 
   const close = useCallback(() => setOpen(false), []);
   useEscape(open, close);
@@ -47,11 +49,11 @@ export function UsagePill() {
     void writeSetting(PLACEMENT_SETTING[form], "off").catch(() => setHiding(false));
   }, [writeSetting, form]);
   const onDrop = useCallback(
-    (settle: CSSProperties, layout: DeviceLayout) => {
-      setPendingStyle(settle);
+    (style: CSSProperties, layout: DeviceLayout) => {
+      setPending({ style, vp });
       setLayout(layout);
     },
-    [setLayout],
+    [setLayout, vp],
   );
   const { dragPos, dismissHot, suppressesClick, handlers } = usePillDrag({
     pillRef,
@@ -68,7 +70,7 @@ export function UsagePill() {
   // Depend on the primitive form of the dock.
   const dockKey = config.dock ? `${config.dock.edge}:${config.dock.t}` : null;
   useEffect(() => {
-    setPendingStyle(null);
+    setPending(null);
   }, [dockKey, config.position]);
 
   // The popup is a fixed-position element clamped to the visible box —
@@ -108,7 +110,7 @@ export function UsagePill() {
   // Pill position: live drag > just-committed target > persisted dock > preset.
   const containerStyle: CSSProperties = dragPos
     ? { position: "fixed", left: dragPos.left, top: dragPos.top, zIndex: 1002, transition: "none" }
-    : (pendingStyle ??
+    : (settleStyle(pending, vp) ??
       (config.dock !== null
         ? dockStyle(config.dock, vp, { reducedMotion })
         : positionStyle(config.position, vp, { reducedMotion })));

@@ -10,6 +10,7 @@ import {
   popupPosition,
   positionStyle,
   previewDockAnchor,
+  settleStyle,
   sheetStyle,
   tooltipAnchor,
   transitionFor,
@@ -154,4 +155,12 @@ test("header action: label, detail and destructive when the worst ring is critic
   const loading = buildHeaderActionItem({ config: config(), snapshot: null, loading: true, currentProviderId: null }, run);
   assert.equal(loading.label, "Usage …");
   assert.equal(HEADER_PANEL_EVENT, "agent-usage:toggle-header-panel");
+});
+
+test("a drop's settle style only applies to the viewport it was computed for", () => {
+  const settle = { style: positionStyle("bottom-right", vp, { spring: 300 }), vp };
+  assert.equal(settleStyle(settle, { ...vp }), settle.style);
+  assert.equal(settleStyle(settle, fullViewport(1000, 500)), null);
+  assert.equal(settleStyle(settle, { ...vp, offY: 40 }), null);
+  assert.equal(settleStyle(null, vp), null);
 });

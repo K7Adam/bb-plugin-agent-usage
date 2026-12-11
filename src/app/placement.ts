@@ -81,6 +81,20 @@ export function positionStyle(position: Position, vp: ViewportBox, opts: MotionO
   }
 }
 
+/** The style a dropped pill settles with, and the viewport it was computed for. */
+export interface Settle {
+  style: CSSProperties;
+  vp: ViewportBox;
+}
+
+/** The settle style while the viewport is unchanged; null once it resized,
+ * scrolled or the keyboard moved it, since its pixel position is stale then. */
+export function settleStyle(settle: Settle | null, vp: ViewportBox): CSSProperties | null {
+  if (settle === null) return null;
+  const at = settle.vp;
+  return at.w === vp.w && at.h === vp.h && at.offX === vp.offX && at.offY === vp.offY ? settle.style : null;
+}
+
 interface TipPlacement {
   orientation: Orientation;
   position: Position;
