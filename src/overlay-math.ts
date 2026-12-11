@@ -16,7 +16,7 @@
  *   pill stays put — proportionally — when the on-screen keyboard shrinks
  *   the visible area or the device rotates. */
 
-import { ORIENTATIONS, POSITIONS, type Orientation, type Position } from "./settings-schema.ts";
+import { DOCK_PATTERN, ORIENTATIONS, POSITIONS, type Orientation, type Position } from "./settings-schema.ts";
 
 export { ORIENTATIONS, POSITIONS, type Orientation, type Position };
 
@@ -76,10 +76,9 @@ export const clamp = (v: number, lo: number, hi: number) =>
 /** "left:0.62" — written by drag, cleared when a preset is picked. */
 export function parseDock(value: unknown): Dock | null {
   if (typeof value !== "string") return null;
-  const match = /^(left|right|top|bottom):([01](?:\.\d+)?)$/.exec(value.trim());
+  const match = DOCK_PATTERN.exec(value.trim());
   if (match === null) return null;
-  const t = Number(match[2]);
-  return t >= 0 && t <= 1 ? { edge: match[1] as DockEdge, t } : null;
+  return { edge: match[1] as DockEdge, t: Number(match[2]) };
 }
 
 /** Edges a pill may dock to: a vertical rail hugs left/right like a chat

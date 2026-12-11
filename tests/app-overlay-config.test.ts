@@ -47,6 +47,9 @@ test("custom color must be a hex color", () => {
   assert.equal(config({ overlayCustomColor: "#ABCDEF" }).customColor, "#ABCDEF");
   assert.equal(config({ overlayCustomColor: "red" }).customColor, "#8b5cf6");
   assert.equal(config({ overlayCustomColor: "#12" }).customColor, "#8b5cf6");
+  // 5 and 7 hex digits are not CSS colors and would render no ring
+  assert.equal(config({ overlayCustomColor: "#1234567" }).customColor, "#8b5cf6");
+  assert.equal(config({ overlayCustomColor: "#12345" }).customColor, "#8b5cf6");
 });
 
 test("opacity is clamped to 20..100", () => {

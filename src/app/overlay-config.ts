@@ -4,6 +4,7 @@
 import { placementFor, type DeviceLayout, type FormFactor } from "../device-layout.ts";
 import { parseDock, type Dock } from "../overlay-math.ts";
 import {
+  HEX_COLOR_PATTERN,
   numberOf,
   optionOf,
   SETTINGS,
@@ -85,7 +86,7 @@ export function parseOverlayConfig(values: SettingValues, layout: DeviceLayout, 
     orientation: optionOf("overlayOrientation", values?.overlayOrientation),
     size: optionOf("overlaySize", values?.overlaySize),
     colorMode: optionOf("overlayColorMode", values?.overlayColorMode),
-    customColor: /^#[0-9a-f]{3,8}$/i.test(String(values?.overlayCustomColor ?? ""))
+    customColor: HEX_COLOR_PATTERN.test(String(values?.overlayCustomColor ?? ""))
       ? String(values?.overlayCustomColor)
       : SETTINGS.overlayCustomColor.default,
     iconMode: optionOf("overlayIconMode", values?.overlayIconMode),

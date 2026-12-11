@@ -58,3 +58,46 @@ test("optionOf returns a known option or the default", () => {
   assert.equal(optionOf("overlayPosition", undefined), "bottom-right");
   assert.equal(optionOf("overlayHeadline", 7), "weekly");
 });
+
+type Validated = { issues?: readonly { message: string }[] };
+
+function validate(key: keyof typeof SETTINGS, value: unknown): boolean {
+  const descriptor = SETTINGS[key] as { experimental_schema?: { "~standard": { validate(v: unknown): unknown } } };
+  assert.ok(descriptor.experimental_schema, `${key} declares a schema`);
+  const result = descriptor.experimental_schema["~standard"].validate(value) as Validated;
+  assert.ok(!(result instanceof Promise), `${key} validates synchronously`);
+  return result.issues === undefined;
+}
+
+test("every setting's default passes its own schema", () => {
+  for (const [key, descriptor] of Object.entries(SETTINGS)) {
+    if (!("experimental_schema" in descriptor)) continue;
+    assert.ok(validate(key as keyof typeof SETTINGS, descriptor.default), key);
+  }
+});
+
+test("the number settings reject values outside their range", () => {
+  assert.ok(validate("overlayRefreshMinutes", 0));
+  assert.ok(validate("overlayRefreshMinutes", 1440));
+  assert.ok(!validate("overlayRefreshMinutes", -1));
+  assert.ok(!validate("overlayRefreshMinutes", 99999));
+  assert.ok(validate("overlayWarnBelow", 0));
+  assert.ok(!validate("overlayWarnBelow", 150));
+  assert.ok(!validate("overlayCritBelow", -5));
+  assert.ok(!validate("overlayCritBelow", Number.NaN));
+});
+
+test("the custom color must be a CSS hex color", () => {
+  for (const ok of ["#abc", "#abcd", "#8b5cf6", "#8B5CF680"]) assert.ok(validate("overlayCustomColor", ok), ok);
+  for (const bad of ["", "8b5cf6", "#12", "#1234567", "purple", "#ggg"]) assert.ok(!validate("overlayCustomColor", bad), bad);
+});
+
+test("the dock must be edge:fraction or empty", () => {
+  for (const ok of ["", "right:0.62", "left:0", "top:1", "bottom:0.5"]) assert.ok(validate("overlayDock", ok), ok);
+  for (const bad of ["right", "middle:0.5", "right:1.5", "right:-0.1", "0.62"]) assert.ok(!validate("overlayDock", bad), bad);
+});
+
+test("the provider filter must be comma-separated ids or empty", () => {
+  for (const ok of ["", "devin-cli", "claude-code,codex", "claude-code, codex"]) assert.ok(validate("overlayProviders", ok), ok);
+  for (const bad of ["claude code", "a,,b", ",a", "a;b"]) assert.ok(!validate("overlayProviders", bad), bad);
+});

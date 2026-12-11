@@ -36,6 +36,35 @@ export type IconTone = (typeof ICON_TONES)[number];
 export type IconMode = (typeof ICON_MODES)[number];
 export type Headline = (typeof HEADLINES)[number];
 
+/** A CSS hex color: 3, 4, 6 or 8 hex digits. */
+export const HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+/** A dock position, edge:fraction with the fraction in 0..1. */
+export const DOCK_PATTERN = /^(left|right|top|bottom):(0(?:\.\d+)?|1(?:\.0+)?)$/;
+/** Comma-separated provider ids, spaces around the commas allowed. */
+const PROVIDER_LIST_PATTERN = /^\s*[\w.:-]+\s*(?:,\s*[\w.:-]+\s*)*$/;
+
+/** Allowed range of each number setting. */
+export const NUMBER_RANGES = {
+  overlayRefreshMinutes: { min: 0, max: 1440 },
+  overlayWarnBelow: { min: 0, max: 100 },
+  overlayCritBelow: { min: 0, max: 100 },
+} as const;
+
+type NumberKey = keyof typeof NUMBER_RANGES;
+
+// Validators bb runs on a proposed value before it stores it. They only
+// validate: the app still parses every value defensively, since values stored
+// before these validators existed are not re-checked.
+function rangeSchema(key: NumberKey) {
+  const { min, max } = NUMBER_RANGES[key];
+  const message = `Enter a number from ${min} to ${max}.`;
+  return z.number(message).check(z.gte(min, message), z.lte(max, message));
+}
+
+function patternSchema(pattern: RegExp, message: string, allowEmpty: boolean) {
+  return z.string().check(z.refine((value) => (allowEmpty && value.trim() === "") || pattern.test(value.trim()), message));
+}
+
 export const SETTINGS = {
   devinCommand: {
     type: "string",
@@ -87,6 +116,7 @@ export const SETTINGS = {
     label: "Usage refresh interval (minutes)",
     description:
       "How often usage displays poll provider usage. 0 disables background polling. The details panel's refresh button always works.",
+    experimental_schema: rangeSchema("overlayRefreshMinutes"),
     default: 2,
   },
   overlayPosition: {
@@ -145,6 +175,7 @@ export const SETTINGS = {
     type: "string",
     label: "Custom ring color (hex)",
     description: "Used when ring color is 'Custom color', e.g. #8b5cf6, #34d399, #f472b6.",
+    experimental_schema: patternSchema(HEX_COLOR_PATTERN, "Enter a hex color such as #8b5cf6.", false),
     default: "#8b5cf6",
   },
   overlayIconTone: {
@@ -195,12 +226,14 @@ export const SETTINGS = {
     type: "number",
     label: "Warn below (% remaining)",
     description: "Windows at or below this show amber.",
+    experimental_schema: rangeSchema("overlayWarnBelow"),
     default: 20,
   },
   overlayCritBelow: {
     type: "number",
     label: "Critical below (% remaining)",
     description: "Windows at or below this show red and can pulse.",
+    experimental_schema: rangeSchema("overlayCritBelow"),
     default: 5,
   },
   overlayOpacity: {
@@ -232,12 +265,14 @@ export const SETTINGS = {
     label: "Custom dock position (default)",
     description:
       "Starting dock for a device that has not been arranged yet, format edge:fraction (e.g. right:0.62). Dragging no longer writes it: each device keeps its own position.",
+    experimental_schema: patternSchema(DOCK_PATTERN, "Use edge:fraction, e.g. right:0.62, or leave it empty.", true),
     default: "",
   },
   overlayProviders: {
     type: "string",
     label: "Providers shown in usage displays",
     description: "Comma-separated provider ids to show. Empty shows every provider that reports usage.",
+    experimental_schema: patternSchema(PROVIDER_LIST_PATTERN, "Use comma-separated provider ids, or leave it empty.", true),
     default: "",
   },
 } satisfies Record<string, PluginSettingDescriptor>;
@@ -264,15 +299,6 @@ export function optionOf<K extends SelectKey>(key: K, value: unknown): OptionOf<
   }
   return parser.parse(value) as OptionOf<K>;
 }
-
-/** Allowed range of each number setting. */
-export const NUMBER_RANGES = {
-  overlayRefreshMinutes: { min: 0, max: 1440 },
-  overlayWarnBelow: { min: 0, max: 100 },
-  overlayCritBelow: { min: 0, max: 100 },
-} as const satisfies Partial<Record<SettingKey, { min: number; max: number }>>;
-
-type NumberKey = keyof typeof NUMBER_RANGES;
 
 const finiteNumber = z.pipe(
   z.union([z.number(), z.pipe(z.string().check(z.trim(), z.minLength(1)), z.transform(Number))]),
