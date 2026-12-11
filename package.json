@@ -28,7 +28,7 @@
     "contract": "node --experimental-strip-types scripts/acp-contract.ts"
   },
   "dependencies": {
-    "@get-bb/plugin-sdk": "0.6.189",
+    "@get-bb/plugin-sdk": "0.6.255",
     "zod": "^4.6.5"
   },
   "devDependencies": {
