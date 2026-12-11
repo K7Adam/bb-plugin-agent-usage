@@ -19,7 +19,9 @@ Devin's `_meta` tool names (`cognition.ai/inferenceToolName`), working directori
 `tool://preview` blocks.
 
 The usage display (floating pill and thread-header rings) shows every provider that reports usage
-to bb, not only Devin.
+to bb, not only Devin. bb's own usage card lives in the sidebar footer and its settings page. The
+pill and the rings add what that card does not: the quota of the provider a thread runs on, at a
+glance next to the thread, with the most urgent limit called out.
 
 ### Google Antigravity
 
@@ -78,13 +80,29 @@ Desktop and mobile are set separately (Settings → Devin for bb):
   mobile (browser storage), so dragging it on one device no longer moves it on another.
   `overlayPosition` and `overlayDock` are only the starting point for a device that has not been
   arranged yet. Dragging the pill onto the dismiss target turns it off for that form factor only.
-- **header**: small rings in each thread's header row, leading with the thread's own provider. The
-  same rings sit at the top right of the new-thread composer, leading with the provider selected
-  there. They hide while that screen's right side panel is open, whose tab strip owns the top right.
-  On a phone the providers closest to their limit follow it, the rest collapses to "+n", and
-  a tap opens the details as a bottom sheet. On a desktop every ring, with a popover anchored to the
-  rings.
+- **header**: small rings in each thread's header, leading with the thread's own provider. bb
+  0.52 still draws them through the legacy `experimental_threadHeaderAction` slot. A bb without it
+  gets the same rings as a segment of the context row above the composer
+  (`experimental_threadContextSegment`). The new-thread composer shows them in its action row,
+  leading with the provider selected there. On a phone only the thread's provider shows, the rest
+  folds into "+n" (red with "!" when a folded provider is critical).
 - Viewports up to 520px wide count as mobile.
+
+What the rings and details show:
+
+- One unit everywhere: the share **left**. Each ring follows its tightest window by default
+  (`overlayHeadline`: `tightest`, or `weekly` / `first`), so Claude's ring shows the Fable limit
+  when that is the one running out.
+- Below `overlayWarnBelow` a ring turns amber, below `overlayCritBelow` red with a "!" badge, and a
+  used-up window keeps a red track. A failed read shows a dashed ring and a short reason. A reading
+  older than two refresh intervals (at least 10 minutes) shows when it was taken.
+- Activating the rings or the pill opens the details: a popover next to them on a desktop, a bottom
+  sheet on a phone. The provider in focus comes first, then the most urgent, then failed reads. Each
+  row reads like "Fable · 7d · 3% left · resets Sat 14:00".
+- The pill and the rings carry every value in their accessible name, each ring in the details is a
+  meter, and the tip with the same text opens on hover and on keyboard focus. The arrow keys move
+  the pill (Shift moves it further), and a screen reader hears where it went.
+- Colors come from bb's theme tokens only, and motion stops when the system asks for reduced motion.
 
 Display settings that bb checks before it saves them:
 
@@ -95,8 +113,6 @@ Display settings that bb checks before it saves them:
 | `overlayCustomColor` | a CSS hex color: 3, 4, 6 or 8 digits | `#8b5cf6` |
 | `overlayDock` | `edge:fraction` such as `right:0.62`, or empty | empty |
 | `overlayProviders` | comma-separated provider ids, or empty for all | empty |
-
-The warn and critical thresholds also drive the severity of the panel's provider tabs.
 
 ## How usage is read
 
@@ -118,10 +134,12 @@ Caching differs between bb's own usage views and this plugin's displays:
   refresh). **Refresh** forces a fresh read, throttled to at most once every 30 seconds. A failing
   read is logged once and retried after 30 seconds, then after a doubling wait up to 110 seconds. A
   manual refresh always tries again.
-- **The floating pill and the header rings** ask bb for every provider's usage on each host every
-  `overlayRefreshMinutes`. All displays in one window share one read, reused for 15 seconds. A
-  manual refresh during a background read runs right after it. When a whole poll fails, the
-  displays keep the last good values and the panel says the last refresh failed.
+- **The floating pill and the header rings** read the same `provider-usage.v1` sources as bb's card
+  (every plugin that publishes one, Account Pooler pools included) every `overlayRefreshMinutes`,
+  so both show the same numbers. On a bb without RPC discovery they ask each host's
+  `usageLimits` instead. All displays in one window share one read, reused for 15 seconds. A
+  manual refresh during a background read runs right after it. When a provider's read fails, its
+  last good values stay, marked with the time they were read.
 - Disconnected machines and sandbox (ephemeral) hosts are skipped. A machine that cannot list its
   providers does not hide the others: bb's panel leaves it out and the plugin logs it, and the
   displays name it in their error line.
@@ -140,7 +158,13 @@ npm run lint       # oxlint, including the React hooks rules
 bb plugin build .
 bb plugin install . --yes
 bb plugin dev .    # rebuild and reload on change
+npm run preview    # after bb plugin build: writes scripts/preview/out/index.html
 ```
+
+The preview renders the real displays with fixture usage in a mock thread, with bb's installed
+theme CSS. Query parameters pick the case: `scenario` (`ok`, `warn`, `critical`, `exhausted`,
+`failed`, `stale`, `many`), `theme` (`light`, `dark`), `placement` (`floating`, `header`),
+`focus` (the thread's provider id) and `page=settings`.
 
 `npm run contract` starts `devin acp` on this machine, runs only `initialize` and `session/new`
 (no prompt), and compares capabilities, config options, modes, built-in commands and `acp --help`
