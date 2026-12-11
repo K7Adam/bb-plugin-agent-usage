@@ -7,7 +7,7 @@
 // node --test and bundles into both the server and the app.
 
 import type { PluginSettingDescriptor } from "@get-bb/plugin-sdk";
-import { z } from "zod/mini";
+import * as z from "zod/mini";
 
 export const PROCESS_MODELS = ["default", "daemon", "in-process"] as const;
 export const PLACEMENTS = ["floating", "header", "off"] as const;
