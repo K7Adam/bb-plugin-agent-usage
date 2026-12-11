@@ -69,7 +69,8 @@ export const SETTINGS = {
   devinCommand: {
     type: "string",
     label: "Devin CLI command",
-    description: "The `devin` executable: a name on PATH or an absolute path. bb runs `<command> acp`.",
+    description:
+      "The `devin` executable: a name on PATH or an absolute path. bb runs `<command> acp`. New threads use a changed command at once, the health check, usage read and model list after `bb plugin reload agent-usage`.",
     default: "devin",
   },
   devinProcessModel: {
