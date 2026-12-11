@@ -30,18 +30,82 @@ export function devinCredentialPaths(env: NodeJS.ProcessEnv = process.env, home 
   return [...new Set(paths)];
 }
 
+const BASIC_ESCAPES: Record<string, string> = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\" };
+
+/** A TOML basic ("...") or literal ('...') string value with an optional trailing comment. */
+function tomlString(raw: string): string | undefined {
+  const basic = /^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$/u.exec(raw);
+  if (basic?.[1] !== undefined) {
+    let invalid = false;
+    const value = basic[1].replace(/\\(u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)/gu, (_, escape: string) => {
+      if (escape.length > 1) {
+        const codePoint = Number.parseInt(escape.slice(1), 16);
+        if (codePoint <= 0x10ffff) return String.fromCodePoint(codePoint);
+        invalid = true;
+        return "";
+      }
+      const replaced = BASIC_ESCAPES[escape];
+      if (replaced === undefined) invalid = true;
+      return replaced ?? "";
+    });
+    return invalid ? undefined : value;
+  }
+  const literal = /^'([^']*)'\s*(?:#.*)?$/u.exec(raw);
+  return literal?.[1];
+}
+
+/**
+ * The top-level keys of a TOML document whose value is a single-line string.
+ * Keys inside a [table] are not top-level and are skipped, as are other value
+ * types and multi-line strings. A key that is present with an unreadable value
+ * maps to undefined, so callers can tell it from an absent key.
+ */
+export function topLevelTomlStrings(toml: string): Map<string, string | undefined> {
+  const keys = new Map<string, string | undefined>();
+  // The closing delimiter of a multi-line string whose lines are being skipped.
+  let multiline: string | null = null;
+  for (const line of toml.split(/\r?\n/u)) {
+    if (multiline !== null) {
+      if (line.includes(multiline)) multiline = null;
+      continue;
+    }
+    const text = line.trim();
+    if (text === "" || text.startsWith("#")) continue;
+    if (text.startsWith("[")) break;
+    const match = /^([A-Za-z0-9_-]+|"[^"]*"|'[^']*')\s*=\s*(.*)$/u.exec(text);
+    if (match?.[1] === undefined || match[2] === undefined) continue;
+    const key = match[1].replace(/^["']|["']$/gu, "");
+    const delimiter = match[2].startsWith('"""') ? '"""' : match[2].startsWith("'''") ? "'''" : null;
+    if (delimiter !== null && !match[2].slice(3).includes(delimiter)) multiline = delimiter;
+    keys.set(key, delimiter === null ? tomlString(match[2]) : undefined);
+  }
+  return keys;
+}
+
+/** The request base for an https server without credentials, query or fragment, or null. */
+function apiServerBase(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+    return null;
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
+}
+
 /** Reads the two top-level string keys this collector needs from the TOML file. */
 export function parseDevinCredentials(toml: string): DevinCredentials | null {
-  const value = (key: string): string | undefined => {
-    const match = new RegExp(`^\\s*${key}\\s*=\\s*"([^"]*)"\\s*$`, "m").exec(toml);
-    return match?.[1]?.trim() || undefined;
-  };
-  const apiKey = value("windsurf_api_key");
-  if (apiKey === undefined) return null;
-  const server = value("api_server_url") ?? DEFAULT_API_SERVER;
-  // Only send the key to an https Devin/Codeium server named in the file.
-  if (!/^https:\/\//u.test(server)) return null;
-  return { apiKey, apiServerUrl: server.replace(/\/+$/u, "") };
+  const keys = topLevelTomlStrings(toml);
+  const apiKey = keys.get("windsurf_api_key")?.trim();
+  if (apiKey === undefined || apiKey === "") return null;
+  // Only send the key to the https server named in the file. A server that is
+  // named but unreadable must not fall back to the default one.
+  const server = keys.has("api_server_url") ? keys.get("api_server_url")?.trim() : DEFAULT_API_SERVER;
+  const base = server === undefined ? null : apiServerBase(server);
+  return base === null ? null : { apiKey, apiServerUrl: base };
 }
 
 export async function readDevinCredentials(): Promise<DevinCredentials | null> {

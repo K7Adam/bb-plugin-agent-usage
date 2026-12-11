@@ -77,3 +77,37 @@ test("a rejected key reads as expired", async () => {
   // Without a credentials file on the test machine the read stops earlier.
   assert.ok(result.supported && ["expired", "unauthenticated"].includes(result.usage.status));
 });
+
+test("reads credentials.toml as TOML: comments, both quote styles, top-level keys only", () => {
+  const expected = { apiKey: "devin-abc", apiServerUrl: "https://eu.codeium.example" };
+  assert.deepEqual(
+    parseDevinCredentials('windsurf_api_key = "devin-abc" # key\napi_server_url = "https://eu.codeium.example" # tenant\n'),
+    expected,
+  );
+  assert.deepEqual(
+    parseDevinCredentials("windsurf_api_key = 'devin-abc'\napi_server_url = 'https://eu.codeium.example/'\n"),
+    expected,
+  );
+  assert.deepEqual(
+    parseDevinCredentials('# a comment\nwindsurf_api_key="devin-abc"\n\n[other]\napi_server_url = "https://evil.example"\n'),
+    { apiKey: "devin-abc", apiServerUrl: "https://server.codeium.com" },
+  );
+  assert.equal(parseDevinCredentials('[auth]\nwindsurf_api_key = "devin-abc"\n'), null);
+  assert.equal(parseDevinCredentials('windsurf_api_key = "a\\"b"')?.apiKey, 'a"b');
+});
+
+test("an api_server_url that is present but unusable never falls back to the default server", () => {
+  const withServer = (value: string) => parseDevinCredentials(`windsurf_api_key = "k"\napi_server_url = ${value}\n`);
+  assert.equal(withServer("42"), null);
+  assert.equal(withServer('"not a url"'), null);
+  assert.equal(withServer('"http://server.codeium.com"'), null);
+  assert.equal(withServer('"https://user:pw@server.codeium.com"'), null);
+  assert.equal(withServer('"https://server.codeium.com/?x=1"'), null);
+  assert.equal(withServer('"https://server.codeium.com/#frag"'), null);
+  assert.equal(withServer('"https://server.codeium.com/api/"')?.apiServerUrl, "https://server.codeium.com/api");
+});
+
+test("lines inside a multi-line string are not read as keys or tables", () => {
+  const toml = 'note = """\n[not a table]\napi_server_url = "https://evil.example"\n"""\nwindsurf_api_key = "k"\n';
+  assert.deepEqual(parseDevinCredentials(toml), { apiKey: "k", apiServerUrl: "https://server.codeium.com" });
+});
