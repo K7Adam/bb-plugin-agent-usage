@@ -1,9 +1,9 @@
 // Pure helpers for the ACP contract check (scripts/acp-contract.ts): reduce
-// what `agy acp` and `devin acp` report into a stable shape, and diff it
+// what `devin acp` reports into a stable shape, and diff it
 // against the committed snapshot. Account-specific data (models, thought
 // levels, user skills) stays out so the snapshot only moves when the agent does.
 
-export const CONTRACT_AGENTS = ["antigravity", "devin"] as const;
+export const CONTRACT_AGENTS = ["devin"] as const;
 export type ContractAgent = (typeof CONTRACT_AGENTS)[number];
 
 export interface AgentCommand {
@@ -56,8 +56,8 @@ function idsOf(value: unknown, key: string): string[] {
 }
 
 /**
- * Devin tags user skills with the category "Skills". agy does not tag them, so
- * its user skills are passed in by name and left out.
+ * Devin tags user skills with the category "Skills". Skills an agent lists
+ * without a category are passed in by name and left out as well.
  */
 export function builtinCommands(commands: AgentCommand[], userSkillNames: ReadonlySet<string>): string[] {
   return sorted(

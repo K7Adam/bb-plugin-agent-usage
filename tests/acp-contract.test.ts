@@ -11,7 +11,8 @@ import {
   type AgentContract,
 } from "../scripts/acp-contract-lib.ts";
 
-// Trimmed from what agy 1.5.16 answered on 2026-11-24.
+// A generic ACP probe, trimmed from what agy 1.5.16 answered on 2026-11-24:
+// skills without a category, as the name filter in builtinCommands expects.
 const agyProbe = {
   initialize: {
     agentCapabilities: {
@@ -66,12 +67,13 @@ test("diffContracts reports what appeared and disappeared per agent and field", 
     capabilities: [...base.capabilities, "sessionCapabilities.fork"],
     flags: base.flags.filter((flag) => flag !== "--sandbox"),
   };
-  assert.deepEqual(diffContracts({ antigravity: base, devin: base }, { antigravity: base, devin: base }), []);
-  assert.deepEqual(diffContracts({ antigravity: base, devin: base }, { antigravity: withFork, devin: base }), [
-    "+ antigravity.capabilities: sessionCapabilities.fork",
-    "- antigravity.flags: --sandbox",
+  assert.deepEqual(diffContracts({ devin: base }, { devin: base }), []);
+  assert.deepEqual(diffContracts({ devin: base }, { devin: withFork }), [
+    "+ devin.capabilities: sessionCapabilities.fork",
+    "- devin.flags: --sandbox",
   ]);
-  assert.deepEqual(diffContracts({}, { antigravity: base }), ["+ antigravity: whole contract"]);
+  assert.deepEqual(diffContracts({}, { devin: base }), ["+ devin: whole contract"]);
+  assert.deepEqual(diffContracts({ devin: base }, {}), ["- devin: whole contract"]);
 });
 
 test("skillNameFromFrontmatter reads the name of a SKILL.md", () => {

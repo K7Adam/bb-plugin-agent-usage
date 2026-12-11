@@ -1,11 +1,11 @@
-// Contract check against the locally installed agents: starts `agy acp` and
-// `devin acp`, runs only initialize and session/new (no prompt, no model cost),
+// Contract check against the locally installed agent: starts `devin acp`,
+// runs only initialize and session/new (no prompt, no model cost),
 // and compares what they report with contract/acp-contract.json.
 //
 //   npm run contract            exit 1 and print the drift when something changed
 //   npm run contract -- --update  write the current contract as the new snapshot
 //
-// Needs both CLIs installed and signed in on this machine, so it runs locally
+// Needs the Devin CLI installed and signed in on this machine, so it runs locally
 // (for example as a weekly bb automation), not in CI.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -29,7 +29,6 @@ const REQUEST_TIMEOUT_MS = 90_000;
 const COMMANDS_SETTLE_MS = 5_000;
 
 const AGENTS: Record<ContractAgent, { command: string; args: string[] }> = {
-  antigravity: { command: "agy", args: ["acp"] },
   devin: { command: "devin", args: ["acp"] },
 };
 
@@ -131,21 +130,16 @@ function versionOf(command: string): string {
   return (result.stdout ?? "").trim().split(/\r?\n/)[0] ?? "";
 }
 
-/** Names of the user's own skills, which agy lists as slash commands without marking them. */
+/** Names of the user's own skills, left out of the built-in commands. */
 function userSkillNames(): Set<string> {
   const home = homedir();
   const roots = [
     ".agents/skills",
     ".claude/skills",
-    ".gemini/skills",
-    ".gemini/config/skills",
-    ".gemini/antigravity-cli/skills",
     "AppData/Roaming/devin/skills",
+    "AppData/Roaming/cognition/skills",
+    ".local/share/devin/skills",
   ].map((root) => path.join(home, root));
-  const pluginRoot = path.join(home, ".gemini/config/plugins");
-  if (existsSync(pluginRoot)) {
-    for (const plugin of readdirSync(pluginRoot)) roots.push(path.join(pluginRoot, plugin, "skills"));
-  }
   const names = new Set<string>();
   for (const root of roots) {
     if (!existsSync(root)) continue;

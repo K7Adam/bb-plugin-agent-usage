@@ -1,4 +1,4 @@
-// Publishes Devin and Antigravity usage to bb's usage panel. The panel only
+// Publishes Devin usage to bb's usage panel. The panel only
 // reads plugins that serve the discoverable `provider-usage.v1` RPC methods; the
 // numbers themselves come from `bb.sdk.system.usageLimits`, which asks each
 // provider's bridge (`provider/usage` → the dialect's readUsage in host.ts).
@@ -12,7 +12,7 @@ import { isUsageProviderId, PROVIDER_LABELS, USAGE_PROVIDER_IDS, type UsageProvi
 export const LIST_RESOURCES = "provider-usage.v1.listResources";
 export const GET_RESOURCE = "provider-usage.v1.getResource";
 
-/** Background reads reuse a good result this long; agy takes seconds per read. */
+/** Background reads reuse a good result this long, just under the overlay's default refresh. */
 export const CACHE_MS = 110_000;
 /** A manual refresh inside this window returns the result it would repeat. */
 export const MIN_REFRESH_MS = 30_000;
@@ -195,7 +195,7 @@ export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.no
     },
     {
       experimental_discoverable: true,
-      experimental_description: "Host-local Devin and Google Antigravity usage from the agent-usage plugin.",
+      experimental_description: "Host-local Devin usage from the agent-usage plugin.",
     },
   );
 }

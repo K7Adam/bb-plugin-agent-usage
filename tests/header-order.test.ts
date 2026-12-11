@@ -10,14 +10,14 @@ import {
 
 const ring = (providerId: string, left: number, failed = false) => ({ providerId, left, failed });
 // alphabetical, as the pill lists them
-const rings = [ring("acp-opencode", 99), ring("antigravity-cli", 96), ring("claude-code", 61), ring("codex", 82), ring("devin-cli", 59)];
+const rings = [ring("acp-opencode", 99), ring("acp-antigravity", 96), ring("claude-code", 61), ring("codex", 82), ring("devin-cli", 59)];
 const ids = (list: readonly { providerId: string }[]) => list.map((r) => r.providerId);
 
 // 05.11.2026: in an Antigravity thread the phone header showed Devin, Claude
 // and Codex, and Antigravity sat hidden in "+2".
 test("on a phone the thread's provider comes first even when it has the most quota left", () => {
-  const { shown, hidden } = orderHeaderRings(rings, { currentProviderId: "antigravity-cli", compact: true, limit: 3 });
-  assert.deepEqual(ids(shown), ["antigravity-cli", "devin-cli", "claude-code"]);
+  const { shown, hidden } = orderHeaderRings(rings, { currentProviderId: "acp-antigravity", compact: true, limit: 3 });
+  assert.deepEqual(ids(shown), ["acp-antigravity", "devin-cli", "claude-code"]);
   assert.equal(hidden, 2);
 });
 
@@ -29,7 +29,7 @@ test("on a phone without a known thread provider the tightest come first", () =>
 
 test("on a desktop the thread's provider leads and the rest keep their order", () => {
   const { shown, hidden } = orderHeaderRings(rings, { currentProviderId: "codex", compact: false, limit: 3 });
-  assert.deepEqual(ids(shown), ["codex", "acp-opencode", "antigravity-cli", "claude-code", "devin-cli"]);
+  assert.deepEqual(ids(shown), ["codex", "acp-opencode", "acp-antigravity", "claude-code", "devin-cli"]);
   assert.equal(hidden, 0);
 });
 
@@ -58,7 +58,7 @@ test("does not mutate its input", () => {
 
 test("formats compact and desktop labels for the header thread action", () => {
   const entries = [
-    { providerId: "antigravity-cli", displayName: "Google Antigravity", left: 35, failed: false, summary: "Google Antigravity: Weekly, 35% left" },
+    { providerId: "acp-antigravity", displayName: "Antigravity", left: 35, failed: false, summary: "Antigravity: Weekly, 35% left" },
     { providerId: "devin-cli", displayName: "Devin", left: 49, failed: false, summary: "Devin: Weekly, 49% left" },
     { providerId: "claude-code", displayName: "Claude Code", left: 36, failed: false, summary: "Claude Code: Weekly, 36% left" },
     { providerId: "codex", displayName: "Codex", left: 20, failed: false, summary: "Codex: Weekly, 20% left" },
@@ -68,8 +68,8 @@ test("formats compact and desktop labels for the header thread action", () => {
   assert.equal(formatHeaderActionLabel(entries.slice(0, 3), 1, { loading: false, compact: true }), "35% · +3");
   assert.equal(formatHeaderActionLabel(entries, 0, { loading: false, compact: false }), "35% · 49% · 36% · +1");
   assert.equal(
-    formatHeaderActionDetail(entries.slice(0, 2), "antigravity-cli"),
-    "Google Antigravity: Weekly, 35% left (this thread) · Devin: Weekly, 49% left",
+    formatHeaderActionDetail(entries.slice(0, 2), "acp-antigravity"),
+    "Antigravity: Weekly, 35% left (this thread) · Devin: Weekly, 49% left",
   );
 });
 

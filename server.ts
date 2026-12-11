@@ -1,13 +1,12 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
-import { DEFAULT_ANTIGRAVITY_COMMAND } from "./src/agents.ts";
 import { registerProviders } from "./src/providers.ts";
 import { registerUsageSource } from "./src/usage-source.ts";
 
 export default async function plugin(bb: BbPluginApi) {
   // Settings are read once per load: reload the plugin after changing one. The
-  // provider launch settings (commands, Devin process model and refusal
-  // fallback, Antigravity sandbox) are also read for every new session.
+  // provider launch settings (command, process model and refusal fallback)
+  // are also read for every new session.
   const settings = bb.settings.define({
     devinCommand: {
       type: "string",
@@ -30,20 +29,6 @@ export default async function plugin(bb: BbPluginApi) {
       description:
         "Comma-separated models Devin switches to, in order, when a provider refuses a request under its usage policy (`--refusal-fallback`). Empty turns it off.",
       default: "",
-    },
-    antigravityCommand: {
-      type: "string",
-      label: "Antigravity command",
-      description:
-        "The agy CLI (1.5.1 or newer), started as `<command> acp`: a name on PATH or an absolute path. Any other command, such as the older agy_acp_server from the ACP registry, is started without arguments.",
-      default: DEFAULT_ANTIGRAVITY_COMMAND,
-    },
-    antigravitySandbox: {
-      type: "boolean",
-      label: "Antigravity terminal sandbox",
-      description:
-        "Pass `--sandbox` to `agy acp` for new threads to restrict terminal commands. Ignored for legacy `agy_acp_server`.",
-      default: false,
     },
     overlayEnabled: {
       type: "boolean",
@@ -239,15 +224,12 @@ export default async function plugin(bb: BbPluginApi) {
       default: "",
     },
   });
-  const { devinCommand, devinProcessModel, devinRefusalFallback, antigravityCommand, antigravitySandbox } =
-    await settings.get();
+  const { devinCommand, devinProcessModel, devinRefusalFallback } = await settings.get();
 
   registerProviders(bb, {
     devinCommand: devinCommand.trim() || "devin",
     devinProcessModel,
     devinRefusalFallback,
-    antigravityCommand: antigravityCommand.trim() || DEFAULT_ANTIGRAVITY_COMMAND,
-    antigravitySandbox,
   });
   registerUsageSource(bb);
 }

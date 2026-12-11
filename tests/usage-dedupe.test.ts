@@ -144,8 +144,8 @@ test("merges an account without email whose distinctive reset times match while 
   ];
   const merged = mergeSameAccounts(
     [
-      entry({ providerId: "antigravity-cli", hostId: "host_omen", hostName: "OMEN", planLabel: null, windows: omen }),
-      entry({ providerId: "antigravity-cli", planLabel: null, windows: server }),
+      entry({ providerId: "acp-antigravity", hostId: "host_omen", hostName: "OMEN", planLabel: null, windows: omen }),
+      entry({ providerId: "acp-antigravity", planLabel: null, windows: server }),
     ],
     ORDER,
   );

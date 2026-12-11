@@ -3,13 +3,13 @@ import test from "node:test";
 
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
-import { ANTIGRAVITY_PROVIDER_ID, DEVIN_PROVIDER_ID } from "../src/agents.ts";
+import { DEVIN_PROVIDER_ID } from "../src/agents.ts";
 import { registerProviders } from "../src/providers.ts";
 
 type Declaration = Parameters<BbPluginApi["providers"]["register"]>[0];
 type DeriveContext = Parameters<NonNullable<Declaration["deriveProviderOptions"]>>[0];
 
-function registered(commands: Parameters<typeof registerProviders>[1] = { devinCommand: "devin", antigravityCommand: "agy" }) {
+function registered(commands: Parameters<typeof registerProviders>[1] = { devinCommand: "devin" }) {
   const declarations = new Map<string, Declaration>();
   const bb = {
     providers: {
@@ -33,22 +33,23 @@ function derive(declaration: Declaration | undefined, settings: DeriveContext["s
   }) as { acpDialect: string; acpLaunchSpec: { command: string; args: string[]; env: Record<string, string> } };
 }
 
-test("both providers offer bb's plan and goal composer actions", () => {
+test("registers only Devin: bb ships Antigravity as its own acp-antigravity provider", () => {
+  assert.deepEqual([...registered().keys()], [DEVIN_PROVIDER_ID]);
+});
+
+test("Devin offers bb's plan and goal composer actions", () => {
   for (const declaration of registered().values()) {
     assert.deepEqual([...declaration.composerActions].sort(), ["goal", "plan"], declaration.id);
   }
 });
 
-test("only Antigravity allows manual compaction, which the bridge sends as /compact", () => {
-  const declarations = registered();
-  // agy compacts inside the /compact turn.
-  assert.equal(declarations.get(ANTIGRAVITY_PROVIDER_ID)?.capabilities.supportsManualCompaction, true);
+test("Devin does not allow manual compaction", () => {
   // devin ends the /compact turn at once and compacts afterwards; a prompt sent
   // in the meantime cancels it, and bb would already show it as finished.
-  assert.equal(declarations.get(DEVIN_PROVIDER_ID)?.capabilities.supportsManualCompaction, false);
+  assert.equal(registered().get(DEVIN_PROVIDER_ID)?.capabilities.supportsManualCompaction, false);
 });
 
-test("capabilities that neither ACP agent advertises stay off", () => {
+test("capabilities that Devin does not advertise stay off", () => {
   for (const declaration of registered().values()) {
     assert.equal(declaration.capabilities.fork, "none", declaration.id);
     assert.equal(declaration.capabilities.supportsServiceTier, false, declaration.id);
@@ -57,21 +58,14 @@ test("capabilities that neither ACP agent advertises stay off", () => {
   }
 });
 
-test("reasoning ladders list only the thought levels each agent offers over ACP", () => {
-  const declarations = registered();
-  const antigravity = declarations.get(ANTIGRAVITY_PROVIDER_ID);
-  const devin = declarations.get(DEVIN_PROVIDER_ID);
-  // agy 1.5.16 session/new: thought_level low|medium|high|xhigh.
-  assert.deepEqual(antigravity?.capabilities.reasoningLevels, ["low", "medium", "high", "xhigh"]);
+test("the reasoning ladder lists only the thought levels Devin offers over ACP", () => {
+  const devin = registered().get(DEVIN_PROVIDER_ID);
   // devin 3000.14 across its 170 models: none (13 models) and low..max.
   assert.deepEqual(devin?.capabilities.reasoningLevels, ["none", "low", "medium", "high", "xhigh", "max"]);
-  for (const declaration of [antigravity, devin]) {
-    assert.deepEqual(
-      declaration?.reasoningLevels?.map((level) => level.id),
-      declaration?.capabilities.reasoningLevels,
-      declaration?.id,
-    );
-  }
+  assert.deepEqual(
+    devin?.reasoningLevels?.map((level) => level.id),
+    devin?.capabilities.reasoningLevels,
+  );
 });
 
 test("Devin starts as `devin acp` with default settings", () => {
@@ -112,12 +106,6 @@ test("Devin ignores an unknown process model and the default choice", () => {
 });
 
 test("a blank Devin command setting falls back to the command registered at load", () => {
-  const devin = registered({ devinCommand: "devin-custom", antigravityCommand: "agy" }).get(DEVIN_PROVIDER_ID);
+  const devin = registered({ devinCommand: "devin-custom" }).get(DEVIN_PROVIDER_ID);
   assert.equal(derive(devin, { devinCommand: "   " }).acpLaunchSpec.command, "devin-custom");
-});
-
-test("Antigravity keeps deriving its sandbox flag", () => {
-  const antigravity = registered().get(ANTIGRAVITY_PROVIDER_ID);
-  assert.deepEqual(derive(antigravity, { antigravitySandbox: true }).acpLaunchSpec.args, ["acp", "--sandbox"]);
-  assert.deepEqual(derive(antigravity, {}).acpLaunchSpec.args, ["acp"]);
 });

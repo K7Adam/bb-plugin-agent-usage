@@ -7,7 +7,7 @@ import { CACHE_MS, GET_RESOURCE, LIST_RESOURCES, MIN_REFRESH_MS, registerUsageSo
 
 type Handlers = Record<string, (input: never) => Promise<unknown>>;
 
-function setup(usage: Record<string, unknown>, providerIds = ["devin-cli", "antigravity-cli", "codex"]) {
+function setup(usage: Record<string, unknown>, providerIds = ["devin-cli", "acp-antigravity", "codex"]) {
   let handlers: Handlers = {};
   let options: unknown;
   const calls: unknown[] = [];
@@ -41,7 +41,7 @@ const devinOk = {
   windows: [{ id: "daily", label: "Daily quota", usedPercent: 66, resetsAt: null, kind: "daily", model: null }],
 };
 
-const get = (handlers: Handlers, providerId: "devin-cli" | "antigravity-cli", refresh: boolean) =>
+const get = (handlers: Handlers, providerId: "devin-cli", refresh: boolean) =>
   handlers[GET_RESOURCE]({ resourceId: resourceIdFor("host_1", providerId), refresh } as never) as Promise<{
     usage: { status: string; planLabel: string | null; windows?: { id: string; kind: string; usedPercent: number }[] };
   }>;
@@ -54,12 +54,10 @@ test("registers as a discoverable usage source", () => {
 test("lists one resource per provider of this plugin on each host", async () => {
   const { handlers } = setup({});
   const result = (await handlers[LIST_RESOURCES]({} as never)) as { resources: { providerId: string; label: string }[] };
+  // bb's own acp-antigravity reports its usage itself and is not listed twice.
   assert.deepEqual(
     result.resources.map((resource) => [resource.providerId, resource.label]),
-    [
-      ["devin-cli", "Devin"],
-      ["antigravity-cli", "Google Antigravity"],
-    ],
+    [["devin-cli", "Devin"]],
   );
 });
 
@@ -77,8 +75,8 @@ test("keeps window kind and id from the bridge", async () => {
 });
 
 test("fills account fields for bare statuses", async () => {
-  const { handlers } = setup({ "antigravity-cli": { status: "unauthenticated" } });
-  const result = await get(handlers, "antigravity-cli", true);
+  const { handlers } = setup({ "devin-cli": { status: "unauthenticated" } });
+  const result = await get(handlers, "devin-cli", true);
   assert.equal(result.usage.status, "unauthenticated");
   assert.equal(result.usage.planLabel, null);
 });
@@ -102,5 +100,10 @@ test("caches good results for the cache window and throttles manual refreshes", 
 
 test("rejects resources of other providers", async () => {
   const { handlers } = setup({});
-  await assert.rejects(handlers[GET_RESOURCE]({ resourceId: JSON.stringify(["host_1", "codex"]), refresh: true } as never));
+  for (const providerId of ["codex", "acp-antigravity", "antigravity-cli"]) {
+    await assert.rejects(
+      handlers[GET_RESOURCE]({ resourceId: JSON.stringify(["host_1", providerId]), refresh: true } as never),
+      providerId,
+    );
+  }
 });
