@@ -5,10 +5,10 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 import { CACHE_MS, GET_RESOURCE, LIST_RESOURCES, MIN_REFRESH_MS, registerUsageSource, resourceIdFor } from "../src/usage-source.ts";
 
-type Handlers = Record<string, (input: never) => Promise<unknown>>;
+type Handlers = Record<typeof LIST_RESOURCES | typeof GET_RESOURCE, (input: never) => Promise<unknown>>;
 
 function setup(usage: Record<string, unknown>, providerIds = ["devin-cli", "acp-antigravity", "codex"]) {
-  let handlers: Handlers = {};
+  let handlers = {} as Handlers;
   let options: unknown;
   const calls: unknown[] = [];
   let clock = 1_000_000;

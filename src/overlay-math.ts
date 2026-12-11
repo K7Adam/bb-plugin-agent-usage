@@ -116,9 +116,9 @@ export function pointerVelocity(samples: PointSample[]): {
   vx: number;
   vy: number;
 } {
-  if (samples.length < 2) return { vx: 0, vy: 0 };
-  const last = samples[samples.length - 1];
+  const last = samples.at(-1);
   let base = samples[0];
+  if (samples.length < 2 || last === undefined || base === undefined) return { vx: 0, vy: 0 };
   for (const sample of samples) {
     if (last.t - sample.t <= 120) {
       base = sample;

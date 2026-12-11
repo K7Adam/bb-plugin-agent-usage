@@ -68,7 +68,6 @@ import {
   SPRING_EASE,
   springMs,
   type Dock,
-  type DockEdge,
   type Orientation,
   type PointSample,
   type Position,
@@ -229,12 +228,9 @@ function shortLabel(label: string): string {
   };
   const normalized = parts.map((part) => abbrev(part) ?? part);
   // Put the duration first ("Gemini Models · Weekly" → "7d · Gemini Models")
-  const durationIndex = normalized.findIndex((part, index) =>
-    abbrev(parts[index]) !== null,
-  );
+  const durationIndex = parts.findIndex((part) => abbrev(part) !== null);
   if (durationIndex > 0) {
-    const [duration] = normalized.splice(durationIndex, 1);
-    normalized.unshift(duration);
+    normalized.unshift(...normalized.splice(durationIndex, 1));
   }
   return normalized.join(" · ");
 }

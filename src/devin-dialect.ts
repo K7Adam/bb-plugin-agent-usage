@@ -222,7 +222,7 @@ export function devinCommandResult(
 
   if (exitCode === undefined && output !== undefined) {
     const match = /^Exited with code (-?\d+)\b/m.exec(output);
-    if (match) exitCode = Number.parseInt(match[1], 10);
+    if (match?.[1] !== undefined) exitCode = Number.parseInt(match[1], 10);
   }
 
   if (signal !== undefined) {

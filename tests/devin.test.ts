@@ -49,7 +49,7 @@ test("an omitted percent with a reset time means nothing is left", () => {
   delete (status.userStatus.planStatus as Record<string, unknown>).weeklyQuotaRemainingPercent;
   const result = mapDevinUserStatus(status);
   if (!result.supported || result.usage.status !== "ok") assert.fail("expected ok usage");
-  assert.equal(result.usage.windows[1].usedPercent, 100);
+  assert.equal(result.usage.windows[1]?.usedPercent, 100);
 });
 
 test("skips quotas without a reset time or hidden by the plan", () => {
