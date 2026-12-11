@@ -3,6 +3,15 @@
   "version": "0.5.1",
   "description": "Devin as a bb ACP provider, with its plan usage in bb's usage panel.",
   "license": "MIT",
+  "keywords": [
+    "bb-plugin",
+    "devin",
+    "acp",
+    "provider",
+    "usage",
+    "quota",
+    "rate-limits"
+  ],
   "type": "module",
   "repository": {
     "type": "git",
@@ -11,6 +20,15 @@
   "engines": {
     "bb": ">=0.48",
     "bbPluginSdk": ">=0.6.189"
+  },
+  "bbMarketplace": {
+    "category": "agents-and-providers",
+    "secondaryCategories": ["token-usage-and-limits"],
+    "screenshots": [
+      "./assets/screenshots/header-details-dark.png",
+      "./assets/screenshots/pill-details-light.png",
+      "./assets/screenshots/phone-sheet-light.png"
+    ]
   },
   "bb": {
     "name": "Devin for bb",

@@ -15,6 +15,16 @@ import { UsagePill } from "../../src/app/UsagePill.tsx";
 const params = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", params.get("theme") === "dark");
 
+// Dates follow the browser's locale, as in bb. `lang` pins it (default en-GB)
+// so screenshots read the same on every machine.
+const lang = params.get("lang") ?? "en-GB";
+for (const method of ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"] as const) {
+  const original = Date.prototype[method];
+  Date.prototype[method] = function (this: Date, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
+    return original.call(this, locales ?? lang, options);
+  };
+}
+
 const line = (width: string, key: number) => (
   <div key={key} style={{ height: 8, width, borderRadius: 999, background: "var(--muted)" }} />
 );

@@ -100,7 +100,7 @@ export function resourcesOf(scenario: Scenario) {
     id: `h1:${provider.id}`,
     providerId: provider.id,
     label: provider.displayName,
-    scope: { kind: "host", hostId: "h1", hostName: "OMEN" },
+    scope: { kind: "host", hostId: "h1", hostName: "Workstation" },
   }));
 }
 
@@ -113,7 +113,7 @@ export function observationOf(scenario: Scenario, resourceId: string, now: numbe
     observedAt,
     usage: {
       status: provider.status ?? "ok",
-      accountEmail: "dev@example.com",
+      accountEmail: provider.status ? null : "you@example.com",
       plan: provider.plan ? { id: provider.plan, multiplier: null } : null,
       message: provider.message ?? null,
       windows: (provider.windows ?? []).map((window) => ({

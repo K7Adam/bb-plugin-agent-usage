@@ -29,7 +29,7 @@ export function useSettings() {
 }
 
 const sdk = {
-  hosts: { list: async () => [{ id: "h1", name: "OMEN", status: "connected", type: "local" }] },
+  hosts: { list: async () => [{ id: "h1", name: "Workstation", status: "connected", type: "local" }] },
   providers: {
     list: async () => providersOf(scenario).map(({ id, displayName }) => ({ id, displayName })),
   },
