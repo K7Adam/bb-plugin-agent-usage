@@ -114,3 +114,12 @@ test("providerTabs rank severity by the configured thresholds", () => {
   });
   assert.equal(tabs[0]?.severity, "warning");
 });
+
+test("headline prefers the window bb reports as weekly over a label match", () => {
+  const biWeekly = { label: "Bi-weekly credits", usedPercent: 10, resetsAt: null, kind: "custom" };
+  const weekly = { label: "Quota B", usedPercent: 60, resetsAt: null, kind: "weekly" };
+  assert.equal(headline(entry({ windows: [biWeekly, weekly] }), "weekly"), weekly);
+  // Without a reported kind the label still decides.
+  const labelled = { label: "Weekly quota", usedPercent: 60, resetsAt: null };
+  assert.equal(headline(entry({ windows: [{ label: "Daily quota", usedPercent: 1, resetsAt: null }, labelled] }), "weekly"), labelled);
+});

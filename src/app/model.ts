@@ -9,6 +9,8 @@ export interface UsageWindow {
   label: string;
   usedPercent: number;
   resetsAt: string | null;
+  /** The window kind the provider reports ("five-hour", "daily", "weekly", "custom"), when it does. */
+  kind?: string;
   cost?: { usedUsdCents: number; limitUsdCents: number } | null;
 }
 
@@ -81,7 +83,12 @@ export function headline(provider: Pick<ProviderEntry, "windows">, mode: Headlin
     }
     return best;
   }
-  return provider.windows.find((window) => WEEKLY.test(window.label)) ?? provider.windows[0] ?? null;
+  return (
+    provider.windows.find((window) => window.kind === "weekly") ??
+    provider.windows.find((window) => WEEKLY.test(window.label)) ??
+    provider.windows[0] ??
+    null
+  );
 }
 
 /** Providers that get a ring: a headline window or a failure, minus filtered ones. */
