@@ -86,6 +86,18 @@ Desktop and mobile are set separately (Settings → Devin for bb):
   rings.
 - Viewports up to 520px wide count as mobile.
 
+Display settings that bb checks before it saves them:
+
+| Setting | Allowed values | Default |
+| --- | --- | --- |
+| `overlayRefreshMinutes` | 0 to 1440. 0 turns background polling off, other values below 1 count as 1 | 2 |
+| `overlayWarnBelow`, `overlayCritBelow` | 0 to 100 (% remaining). 0 is allowed and only colors an empty window | 20, 5 |
+| `overlayCustomColor` | a CSS hex color: 3, 4, 6 or 8 digits | `#8b5cf6` |
+| `overlayDock` | `edge:fraction` such as `right:0.62`, or empty | empty |
+| `overlayProviders` | comma-separated provider ids, or empty for all | empty |
+
+The warn and critical thresholds also drive the severity of the panel's provider tabs.
+
 ## How usage is read
 
 | | Source | Credential |
@@ -93,16 +105,38 @@ Desktop and mobile are set separately (Settings → Devin for bb):
 | Devin | `POST {api_server_url}/exa.seat_management_pb.SeatManagementService/GetUserStatus`, the call the Devin CLI makes | `windsurf_api_key` from the CLI's `credentials.toml` (`%APPDATA%\devin` on Windows, `~/.local/share/devin` elsewhere); sent only to the https server named in that file |
 
 - Reads run on the machine that hosts the agent (the provider bridge), so several bb machines each report their own account.
-- A good result is reused for **110 seconds** (just under the default 2-minute overlay refresh). **Refresh** in the panel forces a fresh read, throttled to at most once every 30 seconds.
+- `credentials.toml` is read as TOML: top-level keys only, both quote styles, comments allowed. A
+  present `api_server_url` must be an `https:` URL without credentials, query or fragment.
+  Otherwise no request is sent.
+- Reset times are checked: Devin's Unix timestamps are accepted in seconds or milliseconds, and a
+  time far outside the plausible range is dropped, so the window shows no reset time.
+
+Caching differs between bb's own usage views and this plugin's displays:
+
+- **bb's usage panel, sidebar card and `bb settings usage`** read the plugin's `provider-usage.v1`
+  source. It reuses a good result for **110 seconds** (just under the default 2-minute overlay
+  refresh). **Refresh** forces a fresh read, throttled to at most once every 30 seconds. A failing
+  read is logged once and retried after 30 seconds, then after a doubling wait up to 110 seconds. A
+  manual refresh always tries again.
+- **The floating pill and the header rings** ask bb for every provider's usage on each host every
+  `overlayRefreshMinutes`. All displays in one window share one read, reused for 15 seconds. A
+  manual refresh during a background read runs right after it. When a whole poll fails, the
+  displays keep the last good values and the panel says the last refresh failed.
+- Disconnected machines and sandbox (ephemeral) hosts are skipped. A machine that cannot list its
+  providers does not hide the others: bb's panel leaves it out and the plugin logs it, and the
+  displays name it in their error line.
 
 The source is undocumented and may change without notice.
 
 ## Develop
 
+Use Node 24, the Node that bb's plugin host runs.
+
 ```sh
 npm install
-npm test           # node --test with type stripping
+npm test           # node --test with Node's built-in type stripping
 npm run typecheck
+npm run lint       # oxlint, including the React hooks rules
 bb plugin build .
 bb plugin install . --yes
 bb plugin dev .    # rebuild and reload on change
@@ -114,6 +148,15 @@ flags with `contract/acp-contract.json`. It exits with 1 and lists the drift whe
 Review the change, adapt the plugin if needed, then refresh the snapshot with
 `npm run contract -- --update`. The Devin CLI must be installed and signed in, so this runs locally,
 not in CI.
+
+Layout: `server.ts` registers the settings, the provider and the usage source, `src/host.ts` the
+Devin dialect, and `app.tsx` only registers the app's slots. The displays live in `src/app/`: React
+components in `.tsx` files, everything they compute in plain `.ts` modules that the tests load
+directly. `src/settings-schema.ts` holds every setting (keys, options, defaults and validators) for
+both the server and the app. The Devin API client version is the package version.
+
+CI runs the typecheck, the lint and the tests. It cannot build the bundle, because the `bb` CLI is
+not available there, so run `bb plugin build .` locally before a release.
 
 Releases: bump the version in a `chore: release X.Y.Z` commit, add the entry to `CHANGELOG.md`, and tag
 that commit `vX.Y.Z`.
