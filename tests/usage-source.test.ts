@@ -7,31 +7,59 @@ import { CACHE_MS, GET_RESOURCE, LIST_RESOURCES, MIN_REFRESH_MS, registerUsageSo
 
 type Handlers = Record<typeof LIST_RESOURCES | typeof GET_RESOURCE, (input: never) => Promise<unknown>>;
 
-function setup(usage: Record<string, unknown>, providerIds = ["devin-cli", "acp-antigravity", "codex"]) {
+interface FakeHost {
+  id: string;
+  name: string;
+  status: string;
+  type?: string;
+}
+
+interface SetupOptions {
+  hosts?: FakeHost[];
+  /** Throws for these hosts in providers.list. */
+  failingHosts?: string[];
+  /** Replaces usageLimits. */
+  usageLimits?: (args: { hostId: string; providerId: string; refresh: boolean }) => Promise<Record<string, unknown>>;
+}
+
+function setup(
+  usage: Record<string, unknown>,
+  providerIds = ["devin-cli", "acp-antigravity", "codex"],
+  options: SetupOptions = {},
+) {
+  const hosts = options.hosts ?? [{ id: "host_1", name: "OMEN", status: "connected" }];
+  const warnings: string[] = [];
   let handlers = {} as Handlers;
-  let options: unknown;
+  let registeredOptions: unknown;
   const calls: unknown[] = [];
   let clock = 1_000_000;
   const bb = {
     rpc: {
       register(_contract: unknown, registered: Handlers, opts: unknown) {
         handlers = registered;
-        options = opts;
+        registeredOptions = opts;
       },
     },
     sdk: {
-      hosts: { list: async () => [{ id: "host_1", name: "OMEN", status: "connected" }] },
-      providers: { list: async () => providerIds.map((id) => ({ id })) },
+      hosts: { list: async () => hosts },
+      providers: {
+        list: async ({ hostId }: { hostId: string }) => {
+          if (options.failingHosts?.includes(hostId)) throw new Error(`${hostId} offline`);
+          return providerIds.map((id) => ({ id }));
+        },
+      },
       system: {
-        usageLimits: async (args: { providerId: string }) => {
+        usageLimits: async (args: { hostId: string; providerId: string; refresh: boolean }) => {
           calls.push(args);
+          if (options.usageLimits) return options.usageLimits(args);
           return { [args.providerId]: usage[args.providerId] };
         },
       },
     },
+    log: { debug() {}, info() {}, warn: (message: string) => warnings.push(message), error: (message: string) => warnings.push(message) },
   } as unknown as BbPluginApi;
   registerUsageSource(bb, () => clock);
-  return { handlers, options, calls, advance: (ms: number) => (clock += ms) };
+  return { handlers, options: registeredOptions, calls, warnings, advance: (ms: number) => (clock += ms) };
 }
 
 const devinOk = {
@@ -106,4 +134,25 @@ test("rejects resources of other providers", async () => {
       providerId,
     );
   }
+});
+
+const list = async (handlers: Handlers) =>
+  (await handlers[LIST_RESOURCES]({} as never)) as { resources: { id: string; scope: { hostId: string } }[] };
+
+test("listResources skips disconnected and ephemeral hosts and survives a failing host", async () => {
+  const { handlers } = setup({}, ["devin-cli"], {
+    hosts: [
+      { id: "host_1", name: "OMEN", status: "connected", type: "persistent" },
+      { id: "host_2", name: "Laptop", status: "disconnected", type: "persistent" },
+      { id: "host_3", name: "Sandbox", status: "connected", type: "ephemeral" },
+      { id: "host_4", name: "Server", status: "connected", type: "persistent" },
+      { id: "host_5", name: "Restarting", status: "connected", type: "persistent" },
+    ],
+    failingHosts: ["host_2", "host_5"],
+  });
+  const result = await list(handlers);
+  assert.deepEqual(
+    result.resources.map((resource) => resource.scope.hostId),
+    ["host_1", "host_4"],
+  );
 });

@@ -95,6 +95,10 @@ function parseResourceId(resourceId: string): { hostId: string; providerId: Usag
   return { hostId: parsed[0], providerId: parsed[1] };
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.now): void {
   const cache = new Map<string, Observation>();
   const inFlight = new Map<string, Promise<Observation>>();
@@ -159,9 +163,19 @@ export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.no
     {
       async [LIST_RESOURCES]() {
         const hosts = await bb.sdk.hosts.list();
+        // A sandbox host is not a machine of its own, and an offline one cannot
+        // answer: neither is listed, like bb's own usage card does.
+        const listed = hosts.filter((host) => host.status !== "disconnected" && host.type !== "ephemeral");
         const perHost = await Promise.all(
-          hosts.map(async (host) => {
-            const available = await usageProviders(host.id);
+          listed.map(async (host) => {
+            let available: Set<string>;
+            try {
+              available = await usageProviders(host.id);
+            } catch (error) {
+              // One host that cannot list its providers must not hide the others.
+              bb.log.warn(`Usage providers of host ${host.id} could not be listed: ${errorMessage(error)}`);
+              return [];
+            }
             return USAGE_PROVIDER_IDS.filter((providerId) => available.has(providerId)).map((providerId) => {
               const id = resourceIdFor(host.id, providerId);
               return {
