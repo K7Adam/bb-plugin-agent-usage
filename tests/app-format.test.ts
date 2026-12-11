@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ago, issueText, resetLong, resetShort, shortLabel, statusText, usd } from "../src/app/format.ts";
+import type { UsageStatus } from "../src/usage-types.ts";
 
 const NOW = Date.parse("2026-12-11T12:00:00.000Z");
 const at = (ms: number) => new Date(NOW + ms).toISOString();
@@ -56,7 +57,8 @@ test("ago describes the age of a snapshot", () => {
 });
 
 test("statusText and issueText cover every status", () => {
-  const text = (status: string, message: string | null = null) => statusText({ status, message });
+  // "something-new" stands for a status a newer bb could report.
+  const text = (status: string, message: string | null = null) => statusText({ status: status as UsageStatus, message });
   assert.equal(text("not_installed"), "Not installed on this machine.");
   assert.equal(text("unauthenticated"), "Not signed in.");
   assert.equal(text("expired"), "Session expired — sign in again.");

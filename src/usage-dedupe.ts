@@ -10,6 +10,8 @@
 //   apart: the reset times matched to the second, usage read 4 % and 3 %.
 //   Matching reset times are what identify the account; usage may drift.
 
+import type { UsageStatus } from "./usage-types.ts";
+
 export interface DedupeWindow {
   label: string;
   usedPercent: number;
@@ -20,7 +22,7 @@ export interface DedupeEntry {
   providerId: string;
   hostId: string;
   hostName: string | null;
-  status: string;
+  status: UsageStatus;
   accountEmail: string | null;
   /** A stable account id some providers report (e.g. Codex), stronger than the email. */
   accountKey?: string | null;
@@ -32,7 +34,7 @@ export interface DedupeEntry {
 
 export interface HostIssue {
   host: string;
-  status: string;
+  status: UsageStatus;
 }
 
 export type Merged<T> = T & { alsoOnHosts: string[]; issuesOnHosts: HostIssue[] };

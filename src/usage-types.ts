@@ -22,6 +22,9 @@ export type ProviderUsage =
   | { status: "expired" }
   | { status: "error"; accountEmail: string | null; planLabel: string | null; message: string };
 
+/** Every state a provider's usage can be in. */
+export type UsageStatus = ProviderUsage["status"];
+
 export type ProviderUsageResult = { supported: false } | { supported: true; usage: ProviderUsage };
 
 export function usageError(message: string): ProviderUsageResult {

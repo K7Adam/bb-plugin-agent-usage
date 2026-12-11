@@ -3,6 +3,7 @@
 // depends on the clock takes `now` so tests can fix it.
 
 import type { HostIssue } from "../usage-dedupe.ts";
+import type { UsageStatus } from "../usage-types.ts";
 import type { ProviderEntry } from "./model.ts";
 
 /** Compact reset text like the built-in panel: "4h 39m", "6d 11h", "—". */
@@ -81,7 +82,8 @@ export function ago(fetchedAt: number, now = Date.now()): string {
 }
 
 /** Per status: the sentence for a provider entry and the short note for another host. */
-const STATUS_TEXT: Record<string, { entry: string; host: string }> = {
+/** "ok" has no text, and a status a newer bb adds falls back to a neutral one. */
+const STATUS_TEXT: Partial<Record<UsageStatus, { entry: string; host: string }>> = {
   not_installed: { entry: "Not installed on this machine.", host: "not installed" },
   unauthenticated: { entry: "Not signed in.", host: "not signed in" },
   expired: { entry: "Session expired — sign in again.", host: "session expired" },

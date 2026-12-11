@@ -2,6 +2,7 @@
 // across hosts, with its limit windows. Pure module: runs under node --test.
 
 import type { HostIssue } from "../usage-dedupe.ts";
+import type { UsageStatus } from "../usage-types.ts";
 import type { Headline } from "../settings-schema.ts";
 import { severity, severityRank, type Severity, type Thresholds } from "./tone.ts";
 
@@ -28,7 +29,7 @@ export interface ProviderEntry {
   displayName: string;
   hostId: string;
   hostName: string | null;
-  status: string;
+  status: UsageStatus;
   message: string | null;
   planLabel: string | null;
   accountEmail: string | null;
