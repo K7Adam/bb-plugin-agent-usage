@@ -2,6 +2,37 @@
 
 Each release is tagged `vX.Y.Z` on its `chore: release X.Y.Z` commit.
 
+## Unreleased
+
+Fixes:
+
+- `credentials.toml` is parsed as TOML (top-level keys, both quote styles, comments). A valid `api_server_url` written with single quotes or followed by a comment was ignored, and the API key went to the default server. A present `api_server_url` must now be an `https:` URL, otherwise no request is sent.
+- Devin reset timestamps are checked: milliseconds are no longer read as seconds, and implausible times are dropped.
+- bb's usage panel no longer fails for every machine when one cannot list its providers. Disconnected machines and sandbox hosts are skipped there and in the plugin's displays.
+- A manual refresh during a background poll runs right after it instead of returning the poll's cached result.
+- A failed poll keeps the last good usage, marked as stale, instead of emptying every display.
+- One account read on several machines shows the newer reading after a window reset, not the older one.
+- Warn and critical thresholds of 0 are kept (they became 20 and 5), and the panel's provider tabs use the configured thresholds.
+- The refresh interval is limited to 1 minute up to 1 day. A very large value made the displays poll about every millisecond.
+- A pill position the browser refuses to store is kept until reload instead of snapping back.
+- A provider filter that names a provider which no longer reports usage no longer flips to "show all" or hides everything.
+- Failed usage reads are logged once per cause and retried with a growing wait instead of on every read.
+- The panel abbreviates "Daily" and "Weekly" window labels to 1d and 7d.
+- The weekly headline prefers the window the provider marks as weekly, so "Bi-weekly" no longer matches.
+- After a resize, rotation or keyboard change the pill no longer stays at a position computed for the old viewport.
+- The pill's popup is placed again when its content changes size.
+- bb now rejects invalid values for the refresh interval, the thresholds, the custom color, the dock and the provider filter. Custom colors with 5 or 7 hex digits fall back to the default.
+- The memoized panel rows are no longer rendered again on every update.
+
+Maintenance:
+
+- Node 24, the Node of bb's plugin host, in CI and development, without `--experimental-strip-types`.
+- Stricter TypeScript checks, an oxlint step with the React hooks rules, and no unused `hono` and `@types/better-sqlite3`.
+- The settings are defined once in `src/settings-schema.ts` for the server and the app.
+- `app.tsx` only registers the app's slots. The displays are split into modules under `src/app/`, with their logic in plain `.ts` files covered by tests.
+- The Devin API client version follows the package version.
+- Tests no longer depend on the machine's Devin credentials, and cover the server entry, the Devin host dialect and the usage source's failure paths.
+
 ## 0.5.1 - 2026-12-11
 
 - `@get-bb/plugin-sdk` 0.6.255, the SDK of the current bb.
