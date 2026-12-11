@@ -1,6 +1,6 @@
 {
   "versions": {
-    "devin": "devin 3000.15.14 (cfa79668e1a5)"
+    "devin": "devin 3000.17.16 (fd34b432f577)"
   },
   "contract": {
     "devin": {
@@ -15,6 +15,7 @@
         "_meta.cognition.ai/multiRootWorkspace",
         "_meta.cognition.ai/persistOnCreate",
         "_meta.cognition.ai/pickup",
+        "_meta.cognition.ai/pickupWithoutPullRequest",
         "_meta.cognition.ai/ruleMentions",
         "_meta.cognition.ai/sessionDefaultConfigOptions",
         "_meta.cognition.ai/sessionListContentSearch",
@@ -65,11 +66,13 @@
         "/context",
         "/fast",
         "/goal",
+        "/handoff",
         "/help",
         "/login",
         "/logout",
         "/mcp",
         "/plan",
+        "/recap",
         "/rename",
         "/session-stats",
         "/share",
