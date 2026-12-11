@@ -100,8 +100,8 @@ export function UsagePill() {
         return () => observer.disconnect();
       },
     });
-    // Primitive deps only: vp is a fresh object on every viewport event.
-  }, [open, dockKey, config.position, dragging, vp.w, vp.h, vp.offX, vp.offY]);
+    // config is memoized and useViewportSize keeps vp while it is unchanged.
+  }, [open, config.dock, config.position, dragging, vp]);
 
   // Re-enabling the pill (or a failed dismiss write) revives it.
   useEffect(() => {

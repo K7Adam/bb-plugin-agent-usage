@@ -11,6 +11,7 @@ import {
 import { createLayoutStore, type DeviceLayout, type FormFactor, type LayoutStorage } from "../device-layout.ts";
 import type { ViewportBox } from "../overlay-math.ts";
 import type { Snapshot } from "./model.ts";
+import type { SettingValues } from "../settings-schema.ts";
 import { fallbackLayout, parseOverlayConfig, type OverlayConfig } from "./overlay-config.ts";
 import { createUsageStore, loadSnapshot, type UsageSdk, type UsageStore } from "./snapshot.ts";
 
@@ -89,10 +90,13 @@ const layouts = createLayoutStore();
 /** This device's pill position for its form factor, seeded from the shared settings. */
 export function useDeviceLayout(form: FormFactor, fallback: DeviceLayout): [DeviceLayout, (layout: DeviceLayout) => void] {
   const [layout, setState] = useState(() => layouts.read(browserStorage(), form, fallback));
+  // Primitive deps: the fallback object is rebuilt every render.
+  const { dock: fallbackDock, position: fallbackPosition } = fallback;
   useEffect(() => {
+    const seed = { dock: fallbackDock, position: fallbackPosition };
     const sync = () =>
       setState((prev) => {
-        const next = layouts.read(browserStorage(), form, fallback);
+        const next = layouts.read(browserStorage(), form, seed);
         return next.dock === prev.dock && next.position === prev.position ? prev : next;
       });
     sync();
@@ -103,8 +107,7 @@ export function useDeviceLayout(form: FormFactor, fallback: DeviceLayout): [Devi
       window.removeEventListener("storage", sync);
       window.removeEventListener(LAYOUT_EVENT, sync);
     };
-    // Primitive deps: the fallback object is rebuilt every render.
-  }, [form, fallback.dock, fallback.position]);
+  }, [form, fallbackDock, fallbackPosition]);
   const setLayout = useCallback(
     (next: DeviceLayout) => {
       layouts.write(browserStorage(), form, next);
@@ -123,11 +126,11 @@ export function useOverlayConfig(): OverlayConfig {
   const [layout, setLayout] = useDeviceLayout(form, fallbackLayout(values));
   // Keyed on the settings' content, not their identity, so the config (and the
   // memoized rows that take it as a prop) stay the same until a setting changes.
-  // valuesKey stands for values in the dependency list.
   const valuesKey = JSON.stringify(values ?? null);
+  const stableValues = useMemo(() => JSON.parse(valuesKey) as SettingValues, [valuesKey]);
   return useMemo(
-    () => ({ ...parseOverlayConfig(values, layout, form), setLayout }),
-    [valuesKey, layout, form, setLayout],
+    () => ({ ...parseOverlayConfig(stableValues, layout, form), setLayout }),
+    [stableValues, layout, form, setLayout],
   );
 }
 
