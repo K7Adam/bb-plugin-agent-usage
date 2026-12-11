@@ -10,10 +10,10 @@
 //
 // Pure module: no React, no DOM globals, so it runs under node --test.
 
-export type FormFactor = "desktop" | "mobile";
-export type Placement = "floating" | "header" | "off";
+import { PLACEMENTS, SETTINGS, type Placement } from "./settings-schema.ts";
 
-export const PLACEMENTS: readonly Placement[] = ["floating", "header", "off"];
+export type FormFactor = "desktop" | "mobile";
+export { PLACEMENTS, type Placement };
 
 /** Setting key holding the placement of each form factor. */
 export const PLACEMENT_SETTING: Record<FormFactor, string> = {
@@ -24,8 +24,8 @@ export const PLACEMENT_SETTING: Record<FormFactor, string> = {
 // On a phone the thread header is always visible and covers nothing; a
 // floating pill sits over the conversation and the keyboard.
 const DEFAULT_PLACEMENT: Record<FormFactor, Placement> = {
-  desktop: "floating",
-  mobile: "header",
+  desktop: SETTINGS.overlayPlacementDesktop.default,
+  mobile: SETTINGS.overlayPlacementMobile.default,
 };
 
 export function placementFor(form: FormFactor, values: Readonly<Record<string, unknown>> | null | undefined): Placement {

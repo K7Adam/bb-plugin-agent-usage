@@ -16,25 +16,9 @@
  *   pill stays put — proportionally — when the on-screen keyboard shrinks
  *   the visible area or the device rotates. */
 
-export type Position =
-  | "top-left"
-  | "top-center"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-center"
-  | "bottom-right";
+import { ORIENTATIONS, POSITIONS, type Orientation, type Position } from "./settings-schema.ts";
 
-export const POSITIONS = [
-  "top-left",
-  "top-center",
-  "top-right",
-  "bottom-left",
-  "bottom-center",
-  "bottom-right",
-] as const;
-
-export type Orientation = "horizontal" | "vertical";
-export const ORIENTATIONS = ["horizontal", "vertical"] as const;
+export { ORIENTATIONS, POSITIONS, type Orientation, type Position };
 
 export type DockEdge = "left" | "right" | "top" | "bottom";
 
