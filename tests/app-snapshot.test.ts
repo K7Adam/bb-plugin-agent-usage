@@ -185,3 +185,22 @@ test("store: a fresh snapshot is reused unless forced", async () => {
   await store.load(false);
   assert.deepEqual(reads, [false, true, false]);
 });
+
+test("ephemeral (sandbox) hosts are not read", async () => {
+  const { sdk, calls } = fakeSdk(
+    [
+      { id: "h1", name: "OMEN", status: "connected", type: "persistent" },
+      { id: "sbx", name: "Sandbox", status: "connected", type: "ephemeral" },
+    ],
+    {
+      h1: { providers: [devin], usage: { "devin-cli": weekly(10) } },
+      sbx: { providers: [devin], usage: { "devin-cli": weekly(50) } },
+    },
+  );
+  const snapshot = await loadSnapshot(sdk);
+  assert.deepEqual(
+    calls.map((call) => call.hostId),
+    ["h1"],
+  );
+  assert.equal(snapshot.providers.length, 1);
+});

@@ -28,9 +28,10 @@ function accountKeyOf(entry: unknown): string | null {
 
 type Host = Awaited<ReturnType<UsageSdk["hosts"]["list"]>>[number];
 
-/** Hosts whose providers the displays ask for usage. */
+/** Hosts whose providers the displays ask for usage: connected machines, not
+ * sandboxes (bb's own usage card skips ephemeral hosts too). */
 export function readableHosts(hosts: readonly Host[]): Host[] {
-  return hosts.filter((host) => host.status !== "disconnected");
+  return hosts.filter((host) => host.status !== "disconnected" && host.type !== "ephemeral");
 }
 
 export async function loadSnapshot(sdk: UsageSdk, force = false, now: () => number = Date.now): Promise<Snapshot> {
