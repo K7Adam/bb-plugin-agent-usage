@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-agent-usage",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Devin as a bb ACP provider, with its plan usage in bb's usage panel.",
   "license": "MIT",
   "keywords": [

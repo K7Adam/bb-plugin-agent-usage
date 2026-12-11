@@ -2,7 +2,20 @@
 
 Each release is tagged `vX.Y.Z` on its `chore: release X.Y.Z` commit.
 
-## Unreleased
+## 0.6.0 - 2026-12-11
+
+Changes:
+
+- The usage displays speak one unit, "% left", and each ring follows its provider's tightest window instead of the weekly one.
+- Exhausted and critical windows get a red track and a "!" badge, failed reads a dashed track and a short reason, and readings older than two refresh intervals show an "as of" time. An exhausted quota no longer looks like an empty, signed-out ring.
+- The details list shows the provider in focus first, then the most urgent, then failures. Rows read like "Fable · 7d · 3% left · resets Sat 14:00". The provider tabs are gone.
+- Usage is read through bb's `provider-usage.v1` sources, the same ones bb's own usage card reads, so Account Pooler pools and other plugins' usage sources appear. The per-host read stays as the fallback.
+- Devin usage reports a stable account key, so bb merges one Devin account signed in on several machines.
+- Desktop details open in a popover placed with CSS anchor positioning, phones get a modal bottom sheet. Focus moves in and returns to the trigger, Esc and the back gesture close it, and the invisible overlay that swallowed the next click is gone.
+- Rings are meters with a spoken value, the pill's accessible name carries every value, tips also open on keyboard focus, the pill moves with the arrow keys and announces its new place, and animations respect reduced motion.
+- Colors come only from bb's theme tokens, with text at 4.5:1 or better in light and dark.
+- The new-thread rings sit in the composer's action row instead of an overlay placed on top of bb's layout.
+- Requires bb 0.51 and plugin SDK 0.6.205 or newer. Marketplace metadata and a plugin overview are included.
 
 Fixes:
 
