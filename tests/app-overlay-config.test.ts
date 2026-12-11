@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { fallbackLayout, parseOverlayConfig, parseProviderFilter, toggleProvider } from "../src/app/overlay-config.ts";
+import { config } from "./fixtures.ts";
+
+test("empty settings give the schema defaults", () => {
+  const parsed = config();
+  assert.deepEqual(
+    { ...parsed, providers: parsed.providers },
+    {
+      enabled: true,
+      minutes: 2,
+      position: "bottom-right",
+      orientation: "horizontal",
+      size: "comfortable",
+      colorMode: "adaptive",
+      customColor: "#8b5cf6",
+      iconMode: "icon",
+      iconTone: "auto",
+      showPercent: false,
+      headlineMode: "weekly",
+      warnBelow: 20,
+      critBelow: 5,
+      opacity: 100,
+      providers: null,
+      pulseCritical: false,
+      mobileCompact: true,
+      dock: null,
+      form: "desktop",
+      placement: "floating",
+    },
+  );
+  assert.equal(parseOverlayConfig(null, { dock: "", position: "" }, "mobile").placement, "header");
+});
+
+test("unknown options fall back to their defaults", () => {
+  const parsed = config({ overlaySize: "huge", overlayColorMode: 3, overlayHeadline: "daily", overlayIconTone: null });
+  assert.equal(parsed.size, "comfortable");
+  assert.equal(parsed.colorMode, "adaptive");
+  assert.equal(parsed.headlineMode, "weekly");
+  assert.equal(parsed.iconTone, "auto");
+  assert.equal(parseOverlayConfig({}, { dock: "", position: "middle" }, "desktop").position, "bottom-right");
+});
+
+test("custom color must be a hex color", () => {
+  assert.equal(config({ overlayCustomColor: "#ABCDEF" }).customColor, "#ABCDEF");
+  assert.equal(config({ overlayCustomColor: "red" }).customColor, "#8b5cf6");
+  assert.equal(config({ overlayCustomColor: "#12" }).customColor, "#8b5cf6");
+});
+
+test("opacity is clamped to 20..100", () => {
+  assert.equal(config({ overlayOpacity: "55" }).opacity, 55);
+  assert.equal(config({ overlayOpacity: "5" }).opacity, 20);
+  assert.equal(config({ overlayOpacity: "500" }).opacity, 100);
+  assert.equal(config({ overlayOpacity: "x" }).opacity, 100);
+});
+
+test("refresh minutes: a number, 0 for manual, never negative", () => {
+  assert.equal(config({ overlayRefreshMinutes: 5 }).minutes, 5);
+  assert.equal(config({ overlayRefreshMinutes: 0 }).minutes, 0);
+  assert.equal(config({ overlayRefreshMinutes: -3 }).minutes, 0);
+  assert.equal(config({ overlayRefreshMinutes: "x" }).minutes, 0);
+});
+
+test("custom thresholds are read", () => {
+  const parsed = config({ overlayWarnBelow: 30, overlayCritBelow: 10 });
+  assert.equal(parsed.warnBelow, 30);
+  assert.equal(parsed.critBelow, 10);
+});
+
+test("providers CSV becomes a set, empty means all", () => {
+  assert.equal(parseProviderFilter(""), null);
+  assert.equal(parseProviderFilter("  "), null);
+  assert.equal(parseProviderFilter(undefined), null);
+  assert.deepEqual([...(parseProviderFilter(" codex, ,devin-cli ") ?? [])], ["codex", "devin-cli"]);
+});
+
+test("a stored dock overrides the preset", () => {
+  const parsed = parseOverlayConfig({}, { dock: "right:0.62", position: "top-left" }, "desktop");
+  assert.deepEqual(parsed.dock, { edge: "right", t: 0.62 });
+  assert.equal(parsed.position, "top-left");
+});
+
+test("disabled usage turns every placement off", () => {
+  assert.equal(config({ overlayEnabled: false }).placement, "off");
+  assert.equal(config({ overlayPlacementDesktop: "header" }).placement, "header");
+});
+
+test("fallbackLayout seeds a device from the synced settings", () => {
+  assert.deepEqual(fallbackLayout(undefined), { dock: "", position: "bottom-right" });
+  assert.deepEqual(fallbackLayout({ overlayDock: "left:0.5", overlayPosition: "top-left" }), {
+    dock: "left:0.5",
+    position: "top-left",
+  });
+});
+
+test("toggleProvider writes the visible ids, empty when all are on", () => {
+  const all = ["claude-code", "codex", "devin-cli"];
+  assert.equal(toggleProvider(null, all, "codex"), "claude-code,devin-cli");
+  assert.equal(toggleProvider(new Set(["claude-code", "devin-cli"]), all, "codex"), "");
+});
