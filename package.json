@@ -25,6 +25,7 @@
   "scripts": {
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings",
     "contract": "node scripts/acp-contract.ts"
   },
   "dependencies": {
@@ -35,6 +36,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.97.0",
     "typescript": "^7.0.2"
   }
 }
