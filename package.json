@@ -23,20 +23,18 @@
     "app": "./app.tsx"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test": "node --test tests/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "contract": "node --experimental-strip-types scripts/acp-contract.ts"
+    "contract": "node scripts/acp-contract.ts"
   },
   "dependencies": {
     "@get-bb/plugin-sdk": "0.6.255",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.12",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.3.0",
-    "hono": "^4.13.19",
     "typescript": "^7.0.2"
   }
 }
