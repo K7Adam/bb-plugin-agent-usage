@@ -143,6 +143,11 @@ function ChevronDown() {
   );
 }
 
+function updatedText(snapshot: Snapshot): string {
+  if (snapshot.fetchedAt <= 0) return "Not updated yet";
+  return `Updated ${ago(snapshot.fetchedAt)}${snapshot.stale ? " · last refresh failed" : ""}`;
+}
+
 /** The popup body: provider tabs, every limit window, refresh and close.
  * Shared by the floating pill and the thread-header display. */
 export function UsagePanel({
@@ -273,7 +278,7 @@ export function UsagePanel({
       </div>
       {/* footer */}
       <div className="border-t border-border/60 px-2.5 py-1.5 text-2xs text-muted-foreground">
-        {snapshot ? `Updated ${ago(snapshot.fetchedAt)}` : "Loading…"}
+        {snapshot === null ? "Loading…" : updatedText(snapshot)}
         {config.minutes <= 0 ? " · manual mode" : ` · every ${config.minutes}m`}
       </div>
     </>

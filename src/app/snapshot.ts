@@ -34,17 +34,15 @@ export function readableHosts(hosts: readonly Host[]): Host[] {
   return hosts.filter((host) => host.status !== "disconnected" && host.type !== "ephemeral");
 }
 
+/** Reads every host. Rejects when the hosts cannot be listed or no host could be read. */
 export async function loadSnapshot(sdk: UsageSdk, force = false, now: () => number = Date.now): Promise<Snapshot> {
   const providers: Omit<ProviderEntry, "alsoOnHosts" | "issuesOnHosts">[] = [];
   let error: string | null = null;
-  let hosts: Host[] = [];
-  try {
-    hosts = await sdk.hosts.list();
-  } catch (cause) {
-    error = errorText(cause);
-  }
+  let failedHosts = 0;
+  const hosts = await sdk.hosts.list();
+  const readable = readableHosts(hosts);
   await Promise.all(
-    readableHosts(hosts).map(async (host) => {
+    readable.map(async (host) => {
       try {
         const [list, usage] = await Promise.all([
           sdk.providers.list({ hostId: host.id, capability: "usage" }),
@@ -80,17 +78,19 @@ export async function loadSnapshot(sdk: UsageSdk, force = false, now: () => numb
           });
         }
       } catch (cause) {
+        failedHosts += 1;
         error ??= `${typeof host.name === "string" ? host.name : host.id}: ${errorText(cause)}`;
       }
     }),
   );
+  if (readable.length > 0 && failedHosts === readable.length) throw new Error(error ?? "No machine could be read.");
   // The same account signed in on several hosts is one quota: show it once.
   const merged = mergeSameAccounts(
     providers,
     hosts.map((host) => host.id),
   );
   merged.sort((a, b) => a.displayName.localeCompare(b.displayName));
-  return { providers: merged, fetchedAt: now(), error };
+  return { providers: merged, fetchedAt: now(), error, stale: false };
 }
 
 /** A result this young is reused instead of asking every host again. */
@@ -100,7 +100,8 @@ export interface UsageStore {
   readonly snapshot: Snapshot | null;
   /** Calls `listener` with every new snapshot; returns the unsubscribe function. */
   subscribe(listener: (snapshot: Snapshot) => void): () => void;
-  /** A fresh snapshot, coalesced with a pending read; `force` asks every provider again. */
+  /** A fresh snapshot, coalesced with a pending read; `force` asks every provider again.
+   * Never rejects: a failed read yields the previous snapshot marked stale. */
   load(force: boolean): Promise<Snapshot>;
 }
 
@@ -131,7 +132,16 @@ export function createUsageStore(
       return Promise.resolve(snapshot);
     }
     const request = read(force)
-      .catch((cause: unknown): Snapshot => ({ providers: [], fetchedAt: now(), error: errorText(cause) }))
+      // A failed poll keeps what was shown and its time, so the display stays
+      // stale and the next trigger reads again.
+      .catch(
+        (cause: unknown): Snapshot => ({
+          providers: snapshot?.providers ?? [],
+          fetchedAt: snapshot?.fetchedAt ?? 0,
+          error: errorText(cause),
+          stale: true,
+        }),
+      )
       .then((next) => {
         snapshot = next;
         for (const listener of listeners) listener(next);

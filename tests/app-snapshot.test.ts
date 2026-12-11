@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { Snapshot } from "../src/app/model.ts";
 import { createUsageStore, loadSnapshot, SHARED_FRESH_MS, type UsageSdk } from "../src/app/snapshot.ts";
+import { entry, window } from "./fixtures.ts";
 
 interface FakeHost {
   id: string;
@@ -104,11 +105,14 @@ test("disconnected hosts are skipped and a failing host is reported", async () =
   assert.equal(snapshot.error, "Server: boom");
 });
 
-test("a hosts.list failure becomes the snapshot error", async () => {
-  const { sdk } = fakeSdk(new Error("offline"), {});
-  const snapshot = await loadSnapshot(sdk);
-  assert.deepEqual(snapshot.providers, []);
-  assert.equal(snapshot.error, "offline");
+test("a poll fails when hosts cannot be listed or no host can be read", async () => {
+  await assert.rejects(loadSnapshot(fakeSdk(new Error("offline"), {}).sdk), /offline/);
+  const allFailing = fakeSdk([{ id: "h1", name: "OMEN", status: "connected" }], { h1: new Error("boom") });
+  await assert.rejects(loadSnapshot(allFailing.sdk), /OMEN: boom/);
+  // No readable host is not a failure: there is nothing to read.
+  const none = await loadSnapshot(fakeSdk([], {}).sdk);
+  assert.deepEqual(none.providers, []);
+  assert.equal(none.error, null);
 });
 
 test("the same account on two hosts is merged into one entry", async () => {
@@ -128,7 +132,7 @@ test("the same account on two hosts is merged into one entry", async () => {
 });
 
 function snapshot(fetchedAt: number, error: string | null = null): Snapshot {
-  return { providers: [], fetchedAt, error };
+  return { providers: [], fetchedAt, error, stale: false };
 }
 
 function deferred<T>() {
@@ -225,4 +229,39 @@ test("store: a forced refresh during a poll runs a fresh read right after it", a
   assert.equal(await again, await manual);
   assert.deepEqual(reads, [false, true]);
   assert.equal(store.snapshot?.fetchedAt, 1_001);
+});
+
+test("store: a failed poll keeps the last good snapshot, marks it stale and keeps its time", async () => {
+  let clock = 1_000;
+  let fail = false;
+  const good: Snapshot = { ...snapshot(1_000), providers: [entry({ windows: [window("Weekly", 30)] })] };
+  const store = createUsageStore(
+    async () => {
+      if (fail) throw new Error("offline");
+      return { ...good, fetchedAt: clock };
+    },
+    () => clock,
+  );
+  const first = await store.load(false);
+  assert.equal(first.stale, false);
+  fail = true;
+  clock += SHARED_FRESH_MS;
+  const failed = await store.load(false);
+  assert.deepEqual(failed.providers, first.providers);
+  assert.equal(failed.fetchedAt, 1_000);
+  assert.equal(failed.error, "offline");
+  assert.equal(failed.stale, true);
+  fail = false;
+  const recovered = await store.load(false);
+  assert.equal(recovered.stale, false);
+  assert.equal(recovered.error, null);
+  assert.equal(recovered.fetchedAt, clock);
+});
+
+test("store: a first poll that fails has no fetch time, so every trigger retries", async () => {
+  const store = createUsageStore(async () => {
+    throw new Error("offline");
+  });
+  const failed = await store.load(false);
+  assert.deepEqual(failed, { providers: [], fetchedAt: 0, error: "offline", stale: true });
 });

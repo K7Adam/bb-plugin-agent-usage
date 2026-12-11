@@ -41,8 +41,11 @@ export interface ProviderEntry {
 
 export interface Snapshot {
   providers: ProviderEntry[];
+  /** When the providers were read; 0 before the first good read. */
   fetchedAt: number;
   error: string | null;
+  /** The last poll failed: providers and fetchedAt are from the read before it. */
+  stale: boolean;
 }
 
 /** The provider fields of a `providers.list` entry this app reads. */

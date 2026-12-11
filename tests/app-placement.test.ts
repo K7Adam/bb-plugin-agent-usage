@@ -109,7 +109,7 @@ test("nudgeDock moves along the edge and switches across it", () => {
   assert.equal(nudgeDock(dock, "Enter", false, "horizontal"), null);
 });
 
-const snapshotOf = (...providers: ReturnType<typeof entry>[]) => ({ providers, fetchedAt: 0, error: null });
+const snapshotOf = (...providers: ReturnType<typeof entry>[]) => ({ providers, fetchedAt: 0, error: null, stale: false });
 
 test("header layout: the thread's provider leads, failures read as status", () => {
   const snapshot = snapshotOf(
