@@ -56,11 +56,11 @@ test("opacity is clamped to 20..100", () => {
   assert.equal(config({ overlayOpacity: "x" }).opacity, 100);
 });
 
-test("refresh minutes: a number, 0 for manual, never negative", () => {
+test("refresh minutes: a number, 0 for manual, never negative, the default when unreadable", () => {
   assert.equal(config({ overlayRefreshMinutes: 5 }).minutes, 5);
   assert.equal(config({ overlayRefreshMinutes: 0 }).minutes, 0);
   assert.equal(config({ overlayRefreshMinutes: -3 }).minutes, 0);
-  assert.equal(config({ overlayRefreshMinutes: "x" }).minutes, 0);
+  assert.equal(config({ overlayRefreshMinutes: "x" }).minutes, 2);
 });
 
 test("custom thresholds are read", () => {
@@ -109,4 +109,11 @@ test("thresholds of 0 are valid and every threshold is clamped to 0..100", () =>
   assert.equal(config({ overlayWarnBelow: 150 }).warnBelow, 100);
   assert.equal(config({ overlayWarnBelow: "x" }).warnBelow, 20);
   assert.equal(config({ overlayCritBelow: Number.NaN }).critBelow, 5);
+});
+
+test("the refresh interval stays within 1 minute and 1 day, 0 keeps polling off", () => {
+  assert.equal(config({ overlayRefreshMinutes: 99_999 }).minutes, 1440);
+  assert.equal(config({ overlayRefreshMinutes: 0.01 }).minutes, 1);
+  assert.equal(config({ overlayRefreshMinutes: 0 }).minutes, 0);
+  assert.equal(config({ overlayRefreshMinutes: 2.5 }).minutes, 2.5);
 });

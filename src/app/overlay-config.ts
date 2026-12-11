@@ -69,10 +69,18 @@ export function parseProviderFilter(value: unknown): ReadonlySet<string> | null 
   );
 }
 
+/** Minutes between polls: 0 turns polling off, anything else is at least a
+ * minute and at most a day. Beyond about 35791 minutes setInterval would
+ * overflow and fire every millisecond. */
+export function refreshMinutes(value: unknown): number {
+  const minutes = numberOf("overlayRefreshMinutes", value);
+  return minutes <= 0 ? 0 : Math.max(1, minutes);
+}
+
 export function parseOverlayConfig(values: SettingValues, layout: DeviceLayout, form: FormFactor): OverlaySettings {
   return {
     enabled: values?.overlayEnabled !== false,
-    minutes: Math.max(0, Number(values?.overlayRefreshMinutes ?? SETTINGS.overlayRefreshMinutes.default) || 0),
+    minutes: refreshMinutes(values?.overlayRefreshMinutes),
     position: optionOf("overlayPosition", layout.position),
     orientation: optionOf("overlayOrientation", values?.overlayOrientation),
     size: optionOf("overlaySize", values?.overlaySize),
