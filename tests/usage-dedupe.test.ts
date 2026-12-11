@@ -195,3 +195,57 @@ test("does not mutate its input", () => {
   mergeSameAccounts(input, ORDER);
   assert.equal(JSON.stringify(input), snapshot);
 });
+
+test("after a reset the reading of the new window wins over a higher pre-reset one", () => {
+  const merged = mergeSameAccounts(
+    [
+      entry({
+        accountEmail: "dev@example.com",
+        windows: [{ label: "Weekly quota", usedPercent: 3, resetsAt: "2026-12-18T08:00:00Z" }],
+      }),
+      entry({
+        hostId: "host_omen",
+        hostName: "OMEN",
+        accountEmail: "dev@example.com",
+        windows: [{ label: "Weekly quota", usedPercent: 97, resetsAt: "2026-12-11T08:00:00Z" }],
+      }),
+    ],
+    ORDER,
+  );
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0]!.windows, [{ label: "Weekly quota", usedPercent: 3, resetsAt: "2026-12-18T08:00:00Z" }]);
+  // The other order: the server read before the reset, the second PC after it.
+  const reversed = mergeSameAccounts(
+    [
+      entry({
+        accountEmail: "dev@example.com",
+        windows: [{ label: "Weekly quota", usedPercent: 97, resetsAt: "2026-12-11T08:00:00Z" }],
+      }),
+      entry({
+        hostId: "host_omen",
+        hostName: "OMEN",
+        accountEmail: "dev@example.com",
+        windows: [{ label: "Weekly quota", usedPercent: 3, resetsAt: "2026-12-18T08:00:00Z" }],
+      }),
+    ],
+    ORDER,
+  );
+  assert.deepEqual(reversed[0]!.windows, [{ label: "Weekly quota", usedPercent: 3, resetsAt: "2026-12-18T08:00:00Z" }]);
+  assert.equal(reversed[0]!.hostId, "host_work");
+});
+
+test("within one window the later fetch wins, the higher reading only without fetch times", () => {
+  const reading = (usedPercent: number) => [{ label: "Weekly quota", usedPercent, resetsAt: RESET }];
+  const merge = (serverAt: number | null, omenAt: number | null) =>
+    mergeSameAccounts(
+      [
+        entry({ accountEmail: "dev@example.com", observedAt: serverAt, windows: reading(40) }),
+        entry({ hostId: "host_omen", hostName: "OMEN", accountEmail: "dev@example.com", observedAt: omenAt, windows: reading(35) }),
+      ],
+      ORDER,
+    )[0]!;
+  assert.equal(merge(1_000, 2_000).windows[0]?.usedPercent, 35);
+  assert.equal(merge(1_000, 2_000).observedAt, 2_000);
+  assert.equal(merge(2_000, 1_000).windows[0]?.usedPercent, 40);
+  assert.equal(merge(null, null).windows[0]?.usedPercent, 40);
+});

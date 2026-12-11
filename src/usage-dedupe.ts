@@ -26,6 +26,8 @@ export interface DedupeEntry {
   accountKey?: string | null;
   planLabel: string | null;
   windows: DedupeWindow[];
+  /** When this host read the usage (epoch ms), if known. */
+  observedAt?: number | null;
 }
 
 export interface HostIssue {
@@ -87,13 +89,40 @@ export function sameAccount(a: DedupeEntry, b: DedupeEntry): boolean {
   return a.planLabel === b.planLabel && sameWindows(a.windows, b.windows);
 }
 
-// Usage only grows inside one window, so the higher of two readings is the newer.
-function newerWindows<W extends DedupeWindow>(kept: W[], other: DedupeWindow[]): W[] {
-  const others = byLabel(other);
+/**
+ * The newer of two readings of one window. A later reset time means the other
+ * host read the window before it reset. Within the same window the later read
+ * wins, and without read times the higher one, since usage only grows inside
+ * a window.
+ */
+function newerReading(
+  window: DedupeWindow,
+  windowAt: number | null,
+  reading: DedupeWindow,
+  readingAt: number | null,
+): "kept" | "other" {
+  const keptReset = window.resetsAt === null ? Number.NaN : Date.parse(window.resetsAt);
+  const otherReset = reading.resetsAt === null ? Number.NaN : Date.parse(reading.resetsAt);
+  if (Number.isFinite(keptReset) && Number.isFinite(otherReset) && !sameReset(window.resetsAt, reading.resetsAt)) {
+    return otherReset > keptReset ? "other" : "kept";
+  }
+  if (windowAt !== null && readingAt !== null && windowAt !== readingAt) {
+    return readingAt > windowAt ? "other" : "kept";
+  }
+  return reading.usedPercent > window.usedPercent ? "other" : "kept";
+}
+
+function newerWindows<W extends DedupeWindow>(kept: W[], keptAt: number | null, other: W[], otherAt: number | null): W[] {
+  const others = byLabel(other) as Map<string, W>;
   return kept.map((window) => {
     const reading = others.get(window.label);
-    return reading && reading.usedPercent > window.usedPercent ? { ...window, usedPercent: reading.usedPercent } : window;
+    return reading && newerReading(window, keptAt, reading, otherAt) === "other" ? { ...window, ...reading } : window;
   });
+}
+
+function laterOf(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  return b === null ? a : Math.max(a, b);
 }
 
 /**
@@ -123,9 +152,12 @@ export function mergeSameAccounts<T extends DedupeEntry>(
       continue;
     }
     const target = kept[index]!;
+    const targetAt = target.observedAt ?? null;
+    const entryAt = entry.observedAt ?? null;
     kept[index] = {
       ...target,
-      windows: newerWindows(target.windows, entry.windows),
+      windows: newerWindows(target.windows, targetAt, entry.windows, entryAt),
+      observedAt: laterOf(targetAt, entryAt),
       alsoOnHosts: [...target.alsoOnHosts, entry.hostName ?? entry.hostId],
     };
   }
