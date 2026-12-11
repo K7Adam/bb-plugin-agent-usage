@@ -185,3 +185,14 @@ test("reset timestamps in milliseconds or out of range do not break the read", (
   assert.equal(withWeeklyReset("1e13")?.usedPercent, 33);
   assert.equal(withWeeklyReset("2000000000")?.resetsAt, null);
 });
+
+test("reports the Devin user id as a namespaced account key", () => {
+  const withUser = structuredClone(proStatus) as typeof proStatus & { userStatus: { userId?: string } };
+  withUser.userStatus.userId = "google-oauth2|1234";
+  const result = mapDevinUserStatus(withUser, PRO_NOW);
+  if (!result.supported || result.usage.status !== "ok") assert.fail("expected ok usage");
+  assert.equal(result.usage.accountKey, "devin:user:google-oauth2|1234");
+  const without = mapDevinUserStatus(proStatus, PRO_NOW);
+  if (!without.supported || without.usage.status !== "ok") assert.fail("expected ok usage");
+  assert.equal(without.usage.accountKey, null);
+});

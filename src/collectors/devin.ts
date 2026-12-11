@@ -156,6 +156,11 @@ export function mapDevinUserStatus(body: unknown, now = Date.now()): ProviderUsa
   const planInfo = record(planStatus.planInfo);
   const planName = typeof planInfo.planName === "string" && planInfo.planName !== "" ? planInfo.planName : null;
   const email = typeof userStatus.email === "string" && userStatus.email !== "" ? userStatus.email : null;
+  // The quota belongs to the Devin user: bb merges one account read on several
+  // machines by this key. It is the id Devin issues for the user, never the
+  // API key or anything derived from it.
+  const userId = typeof userStatus.userId === "string" ? userStatus.userId.trim() : "";
+  const accountKey = userId === "" ? null : `devin:user:${userId}`;
 
   const windows: UsageWindow[] = [];
   const addWindow = (id: "daily" | "weekly", hidden: unknown): void => {
@@ -179,7 +184,7 @@ export function mapDevinUserStatus(body: unknown, now = Date.now()): ProviderUsa
   if (Object.keys(planStatus).length === 0) {
     return usageError("Devin returned no plan status.");
   }
-  return { supported: true, usage: { status: "ok", accountEmail: email, planLabel: planName, windows } };
+  return { supported: true, usage: { status: "ok", accountKey, accountEmail: email, planLabel: planName, windows } };
 }
 
 export async function readDevinUsage(

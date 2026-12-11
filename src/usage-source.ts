@@ -100,6 +100,11 @@ function parseResourceId(resourceId: string): { hostId: string; providerId: Usag
   return { hostId: parsed[0], providerId: parsed[1] };
 }
 
+function accountKeyOf(usage: unknown): string | null {
+  const key = typeof usage === "object" && usage !== null ? (usage as { accountKey?: unknown }).accountKey : null;
+  return typeof key === "string" && key.trim() !== "" ? key : null;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -155,7 +160,9 @@ export function registerUsageSource(bb: BbPluginApi, now: () => number = Date.no
       const usage = limits[providerId];
       if (usage === undefined) throw new Error("Provider returned no usage information.");
       const observation = observationSchema.parse({
-        accountKey: null,
+        // The bridge passes the dialect's account key through; bb's own ACP
+        // source reads it from the same place.
+        accountKey: accountKeyOf(usage),
         observedAt: usage.status === "ok" ? now() : (previous?.observedAt ?? null),
         usage: {
           ...usage,

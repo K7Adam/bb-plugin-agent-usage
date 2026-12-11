@@ -281,3 +281,11 @@ test("a forced refresh waits for a pending read and asks again when it failed", 
   usage.resolveNext({ "devin-cli": devinOk });
   assert.equal((await forced).usage.status, "ok");
 });
+
+test("passes the account key the dialect reports through to bb", async () => {
+  const { handlers } = setup({ "devin-cli": { ...devinOk, accountKey: "devin:user:42" } });
+  const result = (await get(handlers, "devin-cli", true)) as unknown as { accountKey: string | null };
+  assert.equal(result.accountKey, "devin:user:42");
+  const listed = (await handlers[LIST_RESOURCES]({} as never)) as { resources: { accountKey: string | null }[] };
+  assert.equal(listed.resources[0]?.accountKey, "devin:user:42");
+});

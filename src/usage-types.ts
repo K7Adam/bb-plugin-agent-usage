@@ -16,7 +16,14 @@ export type UsageWindow = {
 };
 
 export type ProviderUsage =
-  | { status: "ok"; accountEmail: string | null; planLabel: string | null; windows: UsageWindow[] }
+  | {
+      status: "ok";
+      /** Provider-issued account identity bb merges one account across machines by. */
+      accountKey?: string | null;
+      accountEmail: string | null;
+      planLabel: string | null;
+      windows: UsageWindow[];
+    }
   | { status: "not_installed" }
   | { status: "unauthenticated" }
   | { status: "expired" }
