@@ -204,3 +204,25 @@ test("ephemeral (sandbox) hosts are not read", async () => {
   );
   assert.equal(snapshot.providers.length, 1);
 });
+
+test("store: a forced refresh during a poll runs a fresh read right after it", async () => {
+  let clock = 1_000;
+  const reads: boolean[] = [];
+  const first = deferred<Snapshot>();
+  const store = createUsageStore(
+    (force) => {
+      reads.push(force);
+      return force ? Promise.resolve(snapshot(clock + 1)) : first.promise;
+    },
+    () => clock,
+  );
+  const poll = store.load(false);
+  const manual = store.load(true);
+  const again = store.load(true);
+  first.resolve(snapshot(clock));
+  assert.equal((await poll).fetchedAt, 1_000);
+  assert.equal((await manual).fetchedAt, 1_001);
+  assert.equal(await again, await manual);
+  assert.deepEqual(reads, [false, true]);
+  assert.equal(store.snapshot?.fetchedAt, 1_001);
+});

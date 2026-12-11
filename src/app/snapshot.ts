@@ -112,11 +112,21 @@ export function createUsageStore(
   now: () => number = Date.now,
 ): UsageStore {
   let snapshot: Snapshot | null = null;
-  let inflight: Promise<Snapshot> | null = null;
+  let inflight: { promise: Promise<Snapshot>; force: boolean } | null = null;
+  // A forced read asked for while a background read was running.
+  let queuedForce: Promise<Snapshot> | null = null;
   const listeners = new Set<(snapshot: Snapshot) => void>();
 
   function load(force: boolean): Promise<Snapshot> {
-    if (inflight) return inflight;
+    if (inflight) {
+      if (!force || inflight.force) return inflight.promise;
+      // The running read may serve cached numbers: ask again once it is done.
+      queuedForce ??= inflight.promise.then(() => {
+        queuedForce = null;
+        return load(true);
+      });
+      return queuedForce;
+    }
     if (!force && snapshot && now() - snapshot.fetchedAt < SHARED_FRESH_MS) {
       return Promise.resolve(snapshot);
     }
@@ -130,7 +140,7 @@ export function createUsageStore(
       .finally(() => {
         inflight = null;
       });
-    inflight = request;
+    inflight = { promise: request, force };
     return request;
   }
 
