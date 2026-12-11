@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createLayoutStore,
   layoutKey,
   placementFor,
   readLayout,
@@ -79,4 +80,24 @@ test("placement follows the setting of the device's form factor only", () => {
 test("the master switch still turns every placement off", () => {
   assert.equal(placementFor("desktop", { overlayEnabled: false }), "off");
   assert.equal(placementFor("mobile", { overlayEnabled: false, overlayPlacementMobile: "header" }), "off");
+});
+
+test("a layout the storage refuses lasts in memory until reload", () => {
+  const refusing = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+  };
+  const fallback = { dock: "", position: "bottom-right" };
+  const layouts = createLayoutStore();
+  assert.equal(layouts.write(refusing, "desktop", { dock: "right:0.5000", position: "bottom-right" }), false);
+  assert.deepEqual(layouts.read(refusing, "desktop", fallback), { dock: "right:0.5000", position: "bottom-right" });
+  assert.deepEqual(layouts.read(null, "desktop", fallback), { dock: "right:0.5000", position: "bottom-right" });
+  // The other form factor is not affected.
+  assert.deepEqual(layouts.read(refusing, "mobile", fallback), fallback);
+  // Once the storage accepts a write again, it is the source.
+  const working = memoryStorage();
+  assert.equal(layouts.write(working, "desktop", { dock: "", position: "top-left" }), true);
+  assert.deepEqual(layouts.read(working, "desktop", fallback), { dock: "", position: "top-left" });
 });

@@ -8,7 +8,7 @@ import {
   useSettings,
 } from "@get-bb/plugin-sdk/app";
 
-import { readLayout, writeLayout, type DeviceLayout, type FormFactor, type LayoutStorage } from "../device-layout.ts";
+import { createLayoutStore, type DeviceLayout, type FormFactor, type LayoutStorage } from "../device-layout.ts";
 import type { ViewportBox } from "../overlay-math.ts";
 import type { Snapshot } from "./model.ts";
 import { fallbackLayout, parseOverlayConfig, type OverlayConfig } from "./overlay-config.ts";
@@ -84,13 +84,15 @@ function browserStorage(): LayoutStorage | null {
   }
 }
 
+const layouts = createLayoutStore();
+
 /** This device's pill position for its form factor, seeded from the shared settings. */
 export function useDeviceLayout(form: FormFactor, fallback: DeviceLayout): [DeviceLayout, (layout: DeviceLayout) => void] {
-  const [layout, setState] = useState(() => readLayout(browserStorage(), form, fallback));
+  const [layout, setState] = useState(() => layouts.read(browserStorage(), form, fallback));
   useEffect(() => {
     const sync = () =>
       setState((prev) => {
-        const next = readLayout(browserStorage(), form, fallback);
+        const next = layouts.read(browserStorage(), form, fallback);
         return next.dock === prev.dock && next.position === prev.position ? prev : next;
       });
     sync();
@@ -105,7 +107,7 @@ export function useDeviceLayout(form: FormFactor, fallback: DeviceLayout): [Devi
   }, [form, fallback.dock, fallback.position]);
   const setLayout = useCallback(
     (next: DeviceLayout) => {
-      writeLayout(browserStorage(), form, next);
+      layouts.write(browserStorage(), form, next);
       setState(next);
       window.dispatchEvent(new Event(LAYOUT_EVENT));
     },

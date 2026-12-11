@@ -85,3 +85,23 @@ export function writeLayout(storage: LayoutStorage | null, form: FormFactor, lay
     return false;
   }
 }
+
+/**
+ * Reads and writes this device's layouts, keeping a layout the storage
+ * refused (private mode, quota, policy) in memory so it lasts until reload
+ * instead of snapping back on the next sync.
+ */
+export function createLayoutStore() {
+  const refused = new Map<FormFactor, DeviceLayout>();
+  return {
+    read(storage: LayoutStorage | null, form: FormFactor, fallback: DeviceLayout): DeviceLayout {
+      return refused.get(form) ?? readLayout(storage, form, fallback);
+    },
+    write(storage: LayoutStorage | null, form: FormFactor, layout: DeviceLayout): boolean {
+      const stored = writeLayout(storage, form, layout);
+      if (stored) refused.delete(form);
+      else refused.set(form, { dock: layout.dock, position: layout.position });
+      return stored;
+    },
+  };
+}
