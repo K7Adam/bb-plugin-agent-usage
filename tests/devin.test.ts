@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { mapDevinUserStatus, parseDevinCredentials, readDevinUsage } from "../src/collectors/devin.ts";
+import { devinCredentialPaths, mapDevinUserStatus, parseDevinCredentials, readDevinUsage } from "../src/collectors/devin.ts";
 
 const proStatus = {
   userStatus: {
@@ -71,11 +71,66 @@ test("reports an error when the response has no plan status", () => {
   assert.equal(result.supported && result.usage.status, "error");
 });
 
+const credentials = async () => ({ apiKey: "devin-abc", apiServerUrl: "https://server.codeium.com" });
+const respond = (response: () => Response | Promise<Response>) => (async () => response()) as typeof fetch;
+const statusOf = (result: Awaited<ReturnType<typeof readDevinUsage>>) => (result.supported ? result.usage.status : "unsupported");
+const messageOf = (result: Awaited<ReturnType<typeof readDevinUsage>>) =>
+  result.supported && result.usage.status === "error" ? result.usage.message : null;
+
 test("a rejected key reads as expired", async () => {
-  const fakeFetch = (async () => new Response("{}", { status: 401 })) as typeof fetch;
-  const result = await readDevinUsage(fakeFetch);
-  // Without a credentials file on the test machine the read stops earlier.
-  assert.ok(result.supported && ["expired", "unauthenticated"].includes(result.usage.status));
+  for (const status of [401, 403]) {
+    const result = await readDevinUsage(respond(() => new Response("{}", { status })), credentials);
+    assert.equal(statusOf(result), "expired", String(status));
+  }
+});
+
+test("missing credentials read as not signed in without a request", async () => {
+  let requests = 0;
+  const result = await readDevinUsage(
+    respond(() => {
+      requests += 1;
+      return new Response("{}");
+    }),
+    async () => null,
+  );
+  assert.equal(statusOf(result), "unauthenticated");
+  assert.equal(requests, 0);
+});
+
+test("server errors, network errors and invalid JSON read as errors", async () => {
+  const server = await readDevinUsage(respond(() => new Response("{}", { status: 500 })), credentials);
+  assert.equal(messageOf(server), "Devin usage request failed (HTTP 500).");
+  const network = await readDevinUsage(respond(() => Promise.reject(new Error("ECONNRESET"))), credentials);
+  assert.equal(messageOf(network), "Devin usage request failed: ECONNRESET");
+  const invalid = await readDevinUsage(respond(() => new Response("not json")), credentials);
+  assert.equal(messageOf(invalid), "Devin returned invalid usage information.");
+});
+
+test("sends the key to the configured server and maps the answer", async () => {
+  let requested: { url: string; body: unknown } | null = null;
+  const fakeFetch = (async (url: string, init: RequestInit) => {
+    requested = { url, body: JSON.parse(String(init.body)) };
+    return new Response(JSON.stringify(proStatus));
+  }) as unknown as typeof fetch;
+  const result = await readDevinUsage(fakeFetch, credentials);
+  assert.equal(statusOf(result), "ok");
+  assert.equal(
+    requested!.url,
+    "https://server.codeium.com/exa.seat_management_pb.SeatManagementService/GetUserStatus",
+  );
+  assert.equal((requested!.body as { metadata: { apiKey: string } }).metadata.apiKey, "devin-abc");
+});
+
+test("credential paths per platform", () => {
+  const env = { APPDATA: "C:/Users/me/AppData/Roaming", XDG_DATA_HOME: "/xdg" };
+  assert.deepEqual(
+    devinCredentialPaths(env, "/home/me", "linux").map((file) => file.replaceAll("\\", "/")),
+    ["/xdg/devin/credentials.toml", "/home/me/.local/share/devin/credentials.toml"],
+  );
+  assert.equal(
+    devinCredentialPaths(env, "/home/me", "win32")[0]?.replaceAll("\\", "/"),
+    "C:/Users/me/AppData/Roaming/devin/credentials.toml",
+  );
 });
 
 test("reads credentials.toml as TOML: comments, both quote styles, top-level keys only", () => {

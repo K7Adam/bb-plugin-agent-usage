@@ -22,9 +22,13 @@ export interface DevinCredentials {
 }
 
 /** Where the Devin CLI keeps `credentials.toml` on each platform. */
-export function devinCredentialPaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
+export function devinCredentialPaths(
+  env: NodeJS.ProcessEnv = process.env,
+  home = homedir(),
+  platform: NodeJS.Platform = process.platform,
+): string[] {
   const paths: string[] = [];
-  if (process.platform === "win32" && env.APPDATA) paths.push(path.join(env.APPDATA, "devin", "credentials.toml"));
+  if (platform === "win32" && env.APPDATA) paths.push(path.join(env.APPDATA, "devin", "credentials.toml"));
   if (env.XDG_DATA_HOME) paths.push(path.join(env.XDG_DATA_HOME, "devin", "credentials.toml"));
   paths.push(path.join(home, ".local", "share", "devin", "credentials.toml"));
   return [...new Set(paths)];
@@ -167,8 +171,11 @@ export function mapDevinUserStatus(body: unknown): ProviderUsageResult {
   return { supported: true, usage: { status: "ok", accountEmail: email, planLabel: planName, windows } };
 }
 
-export async function readDevinUsage(fetchImpl: typeof fetch = fetch): Promise<ProviderUsageResult> {
-  const credentials = await readDevinCredentials();
+export async function readDevinUsage(
+  fetchImpl: typeof fetch = fetch,
+  readCredentials: () => Promise<DevinCredentials | null> = readDevinCredentials,
+): Promise<ProviderUsageResult> {
+  const credentials = await readCredentials();
   if (credentials === null) return { supported: true, usage: { status: "unauthenticated" } };
 
   let response: Response;
