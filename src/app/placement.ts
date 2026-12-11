@@ -1,10 +1,11 @@
-// CSS geometry for the pill, its popup, the tooltip, the header sheet and
-// popover, and the settings preview. Pure module: runs under node --test.
+// CSS geometry for the pill, where its popover opens, the fallback placement
+// of popovers without anchor positioning, and the settings preview. Pure
+// module: runs under node --test.
 
 import type { CSSProperties } from "react";
 
 import { clamp, dockPx, presetPx, SPRING_EASE, type Dock, type ViewportBox } from "../overlay-math.ts";
-import type { Orientation, Position } from "../settings-schema.ts";
+import type { Position } from "../settings-schema.ts";
 
 /** Glide transition for position changes that are not a drag-settle (setting
  * changes, keyboard nudges, viewport resizes) — a soft ease, not a spring. */
@@ -95,30 +96,6 @@ export function settleStyle(settle: Settle | null, vp: ViewportBox): CSSProperti
   return at.w === vp.w && at.h === vp.h && at.offX === vp.offX && at.offY === vp.offY ? settle.style : null;
 }
 
-interface TipPlacement {
-  orientation: Orientation;
-  position: Position;
-}
-
-/** Where the tooltip sits relative to its anchor, derived from the pill's
- * position on screen — away from the edge it hugs. */
-export function tooltipAnchor(cfg: TipPlacement): CSSProperties {
-  if (cfg.orientation === "vertical") {
-    const toRight = cfg.position.endsWith("left");
-    return toRight
-      ? { left: "calc(100% + 7px)", top: "50%", transform: "translateY(-50%)" }
-      : { right: "calc(100% + 7px)", top: "50%", transform: "translateY(-50%)" };
-  }
-  return cfg.position.startsWith("top")
-    ? { top: "calc(100% + 7px)", left: "50%", transform: "translateX(-50%)" }
-    : { bottom: "calc(100% + 7px)", left: "50%", transform: "translateX(-50%)" };
-}
-
-export function tooltipOrigin(cfg: TipPlacement): string {
-  if (cfg.orientation === "vertical") return cfg.position.endsWith("left") ? "left center" : "right center";
-  return cfg.position.startsWith("top") ? "center top" : "center bottom";
-}
-
 /** The part of a DOMRect the placement math reads. */
 export interface Box {
   left: number;
@@ -176,51 +153,53 @@ export function popupPosition(
   };
 }
 
-export const HEADER_POPOVER_WIDTH = 300;
-
-/** The phone bottom sheet: full width, resting on the visible bottom edge,
- * which sits above an open keyboard. */
-export function sheetStyle(vp: ViewportBox): CSSProperties {
-  return {
-    position: "fixed",
-    left: vp.offX,
-    width: vp.w,
-    top: vp.offY + vp.h,
-    transform: "translateY(-100%)",
-    maxHeight: Math.max(200, vp.h * 0.8),
-    paddingBottom: "env(safe-area-inset-bottom)",
-    zIndex: 1001,
-  };
+/**
+ * The `position-area` the pill's popover opens in: beside a docked pill,
+ * centered on it, or away from a preset's edge and aligned with its corner.
+ * Anchor positioning flips it when it does not fit.
+ */
+export function popupArea(anchor: { dock: Dock | null; position: Position }): string {
+  if (anchor.dock !== null) {
+    switch (anchor.dock.edge) {
+      case "left":
+        return "inline-end";
+      case "right":
+        return "inline-start";
+      case "top":
+        return "block-end";
+      default:
+        return "block-start";
+    }
+  }
+  const block = anchor.position.startsWith("top") ? "block-end" : "block-start";
+  const inline = anchor.position.endsWith("left")
+    ? "span-inline-end"
+    : anchor.position.endsWith("right")
+      ? "span-inline-start"
+      : "span-all";
+  return `${block} ${inline}`;
 }
 
-function popoverLeft(preferred: number, vp: ViewportBox): number {
-  return clamp(
-    preferred,
-    vp.offX + 8,
-    Math.max(vp.offX + 8, vp.offX + vp.w - HEADER_POPOVER_WIDTH - 8),
-  );
-}
-
-/** The desktop popover below the header rings, right-aligned to them. */
-export function anchoredPopoverStyle(anchor: Box | null, vp: ViewportBox): CSSProperties {
+/**
+ * Where a popover opens below (or, without room, above) a trigger, aligned to
+ * its right edge and clamped into the visible box: the placement for browsers
+ * without anchor positioning.
+ */
+export function dropdownPosition(
+  trigger: Box,
+  popover: { width: number; height: number },
+  vp: ViewportBox,
+  prefer: "below" | "above" = "below",
+): { left: number; top: number } {
+  const M = POPUP_MARGIN;
+  const below = trigger.bottom + 6;
+  const above = trigger.top - 6 - popover.height;
+  const fitsBelow = below + popover.height <= vp.offY + vp.h - M;
+  const fitsAbove = above >= vp.offY + M;
+  const top = prefer === "below" ? (fitsBelow || !fitsAbove ? below : above) : fitsAbove || !fitsBelow ? above : below;
   return {
-    position: "fixed",
-    top: (anchor?.bottom ?? 48) + 6,
-    left: popoverLeft((anchor?.right ?? vp.w) - HEADER_POPOVER_WIDTH, vp),
-    width: `min(${HEADER_POPOVER_WIDTH}px, ${Math.max(220, vp.w - 16)}px)`,
-    zIndex: 1001,
-  };
-}
-
-/** The desktop popover of the header thread action, which has no anchor: top right. */
-export function cornerPopoverStyle(vp: ViewportBox): CSSProperties {
-  return {
-    position: "fixed",
-    top: vp.offY + 54,
-    left: popoverLeft(vp.offX + vp.w - HEADER_POPOVER_WIDTH - 12, vp),
-    width: `min(${HEADER_POPOVER_WIDTH}px, ${Math.max(220, vp.w - 16)}px)`,
-    maxHeight: Math.max(180, vp.h - 68),
-    zIndex: 1001,
+    left: clamp(trigger.right - popover.width, vp.offX + M, Math.max(vp.offX + M, vp.offX + vp.w - popover.width - M)),
+    top: clamp(top, vp.offY + M, Math.max(vp.offY + M, vp.offY + vp.h - popover.height - M)),
   };
 }
 
@@ -258,32 +237,4 @@ export function previewDockAnchor(dock: Dock | null): CSSProperties | null {
     default:
       return { left: at, bottom: "6%", transform: "translateX(-50%)" };
   }
-}
-
-export interface PopupTracking {
-  anchor: { dock: Dock | null; position: Position };
-  vp: ViewportBox;
-  /** Live rects of the pill and the popup, or null while either is not mounted. */
-  measure(): { pill: Box; popup: { width: number; height: number } } | null;
-  place(position: { left: number; top: number }): void;
-  requestFrame(callback: () => void): number;
-  cancelFrame(handle: number): void;
-  /** Calls back whenever the popup's size changes; returns the disconnect. */
-  observeSize(onResize: () => void): () => void;
-}
-
-/** Places the popup after the next frame and again whenever its size changes
- * (a tab switch, data arriving, rows added or removed), so a bottom-anchored
- * popup never overlaps the pill. Returns the cleanup. */
-export function trackPopup(tracking: PopupTracking): () => void {
-  const compute = () => {
-    const rects = tracking.measure();
-    if (rects !== null) tracking.place(popupPosition(rects.pill, rects.popup, tracking.anchor, tracking.vp));
-  };
-  const frame = tracking.requestFrame(compute);
-  const disconnect = tracking.observeSize(compute);
-  return () => {
-    tracking.cancelFrame(frame);
-    disconnect();
-  };
 }

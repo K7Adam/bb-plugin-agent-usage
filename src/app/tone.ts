@@ -1,29 +1,38 @@
-// Color rules for rings, bars and tab dots. Pure module: runs under node --test.
+// Colors of rings, bars and percent text. Only bb theme tokens, so custom
+// themes and light and dark mode apply. Pure module: runs under node --test.
+//
+// Contrast against bb's default canvas (computed from the oklch values in bb
+// 0.52's index CSS): --warning is 2.8:1 on the light canvas and --success 2.5:1,
+// both below the 3:1 a ring needs, so arcs use --warning-text and a --success
+// darkened toward --foreground (3.7:1 light, 8.8:1 dark). Text uses the *-text
+// tokens (4.5:1 or better in both modes) or --foreground.
 
 import type { ColorMode, IconTone } from "../settings-schema.ts";
-import type { ProviderEntry } from "./model.ts";
+import type { RingLevel } from "./ring.ts";
 
 export const COLORS = {
-  critical: "var(--destructive, #ef4444)",
-  warning: "var(--warning, #f59e0b)",
-  healthy: "#34d399",
-  accent: "var(--primary, #fafafa)",
-  neutral: "var(--foreground, #e4e4e7)",
-  muted: "var(--muted-foreground, #71717a)",
+  /** Arcs and tracks of critical and exhausted windows. */
+  critical: "var(--destructive)",
+  criticalText: "var(--destructive-text)",
+  warning: "var(--warning-text)",
+  warningText: "var(--warning-text)",
+  healthy: "color-mix(in oklab, var(--success) 75%, var(--foreground))",
+  accent: "var(--primary)",
+  neutral: "var(--foreground)",
+  muted: "var(--muted-foreground)",
 } as const;
 
 export interface ToneConfig {
   colorMode: ColorMode;
-  warnBelow: number;
-  critBelow: number;
   customColor: string;
 }
 
-/** Ring color for a window with `left` percent remaining. */
-export function tone(left: number, cfg: ToneConfig): string {
+/** Arc color of a ring or bar at `level`. */
+export function tone(level: RingLevel, cfg: ToneConfig): string {
+  if (level === "failed") return COLORS.muted;
   if (cfg.colorMode === "monochrome") return COLORS.neutral;
-  if (left <= cfg.critBelow) return COLORS.critical;
-  if (left <= cfg.warnBelow) return COLORS.warning;
+  if (level === "critical" || level === "exhausted") return COLORS.critical;
+  if (level === "warn") return COLORS.warning;
   switch (cfg.colorMode) {
     case "adaptive":
       return COLORS.healthy;
@@ -36,43 +45,18 @@ export function tone(left: number, cfg: ToneConfig): string {
   }
 }
 
-/** Bar fill / percent colour, mirroring the built-in panel thresholds. */
-export function usedTone(usedPercent: number, cfg: ToneConfig): string {
-  const left = 100 - usedPercent;
-  if (left <= cfg.critBelow) return COLORS.critical;
-  if (left <= cfg.warnBelow) return COLORS.warning;
-  if (cfg.colorMode === "custom") return cfg.customColor;
-  if (cfg.colorMode === "monochrome") return "var(--foreground, #fafafa)";
-  return COLORS.accent;
+/** Color of the percent text next to a ring or bar. */
+export function textTone(level: RingLevel, cfg: Pick<ToneConfig, "colorMode">): string {
+  if (level === "failed") return COLORS.muted;
+  if (cfg.colorMode === "monochrome") return COLORS.neutral;
+  if (level === "critical" || level === "exhausted") return COLORS.criticalText;
+  if (level === "warn") return COLORS.warningText;
+  return COLORS.neutral;
 }
 
-export type Severity = "critical" | "warning";
-
-export const SEVERITY: Record<Severity, { rank: number; color: string }> = {
-  critical: { rank: 2, color: COLORS.critical },
-  warning: { rank: 1, color: COLORS.warning },
-};
-
-export function severityRank(severity: Severity | null): number {
-  return severity === null ? 0 : SEVERITY[severity].rank;
-}
-
-export type Thresholds = Pick<ToneConfig, "warnBelow" | "critBelow">;
-
-/** The worst window of a provider against the configured thresholds, with the same rule as tone(). */
-export function severity(provider: Pick<ProviderEntry, "status" | "windows">, cfg: Thresholds): Severity | null {
-  if (provider.status !== "ok") return null;
-  const worst = Math.max(0, ...provider.windows.map((w) => w.usedPercent));
-  const left = 100 - worst;
-  if (left <= cfg.critBelow) return "critical";
-  if (left <= cfg.warnBelow) return "warning";
-  return null;
-}
-
-/** Tooltip of a provider tab that carries a severity dot. */
-export function severityTitle(displayName: string, sev: Severity, cfg: Thresholds): string {
-  const used = 100 - (sev === "critical" ? cfg.critBelow : cfg.warnBelow);
-  return `${displayName}: an account usage window is at least ${used}% used.`;
+/** Exhausted and critical rings get a red track, unless the user chose monochrome. */
+export function alarmTrack(level: RingLevel, cfg: Pick<ToneConfig, "colorMode">): boolean {
+  return (level === "critical" || level === "exhausted") && cfg.colorMode !== "monochrome";
 }
 
 /** Resolves the effective icon tone: "auto" follows the ring mode. */

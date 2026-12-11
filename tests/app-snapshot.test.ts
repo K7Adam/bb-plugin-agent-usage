@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { Snapshot } from "../src/app/model.ts";
-import { createUsageStore, loadSnapshot, SHARED_FRESH_MS, type UsageSdk } from "../src/app/snapshot.ts";
+import { carryOver, createUsageStore, loadSnapshot, SHARED_FRESH_MS, type UsageSdk } from "../src/app/snapshot.ts";
 import { entry, window } from "./fixtures.ts";
 
 interface FakeHost {
@@ -264,4 +264,150 @@ test("store: a first poll that fails has no fetch time, so every trigger retries
   });
   const failed = await store.load(false);
   assert.deepEqual(failed, { providers: [], fetchedAt: 0, error: "offline", stale: true });
+});
+
+interface FakeSource {
+  displayName: string;
+  label?: string;
+  resources: unknown[] | Error;
+  observations: Record<string, unknown>;
+}
+
+/** A bb with provider-usage.v1 sources next to the per-host read. */
+function sourceSdk(hosts: FakeHost[], sources: Record<string, FakeSource>) {
+  const { sdk, calls } = fakeSdk(hosts, Object.fromEntries(hosts.map((host) => [host.id, { providers: [devin, codex], usage: {} }])));
+  const rpcCalls: { pluginId: string; method: string; input: unknown }[] = [];
+  const plugins = {
+    experimental_discoverRpc: async ({ method }: { method: string }) => {
+      assert.equal(method, "provider-usage.v1.listResources");
+      return Object.entries(sources).map(([pluginId, source]) => ({ pluginId, displayName: source.displayName }));
+    },
+    callRpc: async ({ pluginId, method, input, outputSchema }: { pluginId: string; method: string; input: { resourceId?: string }; outputSchema: { parse(value: unknown): unknown } }) => {
+      rpcCalls.push({ pluginId, method, input });
+      const source = sources[pluginId];
+      if (source === undefined) throw new Error("no such plugin");
+      if (method === "provider-usage.v1.listResources") {
+        if (source.resources instanceof Error) throw source.resources;
+        return outputSchema.parse({ label: source.label, resources: source.resources });
+      }
+      const observation = source.observations[input.resourceId ?? ""];
+      if (observation instanceof Error) throw observation;
+      return outputSchema.parse(observation);
+    },
+  };
+  return { sdk: { ...sdk, plugins } as UsageSdk, calls, rpcCalls };
+}
+
+const claudeResource = (hostId: string, id = `${hostId}:claude`) => ({
+  accountKey: "claude:acct",
+  id,
+  providerId: "claude-code",
+  label: "Claude Code",
+  scope: { kind: "host", hostId, hostName: hostId.toUpperCase() },
+});
+
+test("reads every provider-usage.v1 source instead of each host", async () => {
+  const { sdk, calls, rpcCalls } = sourceSdk(
+    [
+      { id: "h1", name: "OMEN", status: "connected" },
+      { id: "h2", name: "sandbox", status: "connected", type: "ephemeral" },
+    ],
+    {
+      "provider-claude-code": {
+        displayName: "Claude Code",
+        resources: [claudeResource("h1"), claudeResource("h2"), { broken: true }],
+        observations: {
+          "h1:claude": {
+            accountKey: "claude:acct",
+            observedAt: 1_000,
+            usage: {
+              status: "ok",
+              plan: { id: "max", multiplier: 20 },
+              windows: [
+                { label: "Current session", kind: "five-hour", usedPercent: 10, resetsAt: null },
+                { label: "Fable", kind: "weekly", model: "fable", usedPercent: 97, resetsAt: null },
+                { label: "broken" },
+              ],
+            },
+          },
+        },
+      },
+      "account-pooler": {
+        displayName: "Account Pooler",
+        label: "Pool",
+        resources: [{ accountKey: "codex:pool-a", id: "pool-a", providerId: "codex", label: "Team pool", scope: { kind: "shared" } }],
+        observations: { "pool-a": { usage: { status: "unauthenticated" } } },
+      },
+    },
+  );
+  const snapshot = await loadSnapshot(sdk, true, () => 5);
+  assert.deepEqual(calls, [], "no per-host read when sources answer");
+  // The sandbox host's resource is not read.
+  assert.equal(rpcCalls.filter((call) => call.method.endsWith("getResource")).length, 2);
+  assert.deepEqual(rpcCalls.find((call) => call.method.endsWith("getResource"))?.input, { resourceId: "h1:claude", refresh: true });
+  const [claude, pool] = snapshot.providers;
+  assert.equal(claude?.key, "provider-claude-code:h1:claude");
+  assert.equal(claude?.hostName, "H1");
+  assert.equal(claude?.planLabel, "Max (20x)");
+  assert.equal(claude?.observedAt, 1_000);
+  assert.deepEqual(claude?.windows.map((window) => [window.label, window.model]), [
+    ["Current session", null],
+    ["Fable", "fable"],
+  ]);
+  assert.equal(pool?.status, "unauthenticated");
+  assert.equal(pool?.hostId, "source:account-pooler");
+  assert.equal(pool?.hostName, "Pool");
+});
+
+test("a source that fails to answer for one resource marks only that entry", async () => {
+  const { sdk } = sourceSdk([{ id: "h1", name: "OMEN", status: "connected" }], {
+    "provider-claude-code": {
+      displayName: "Claude Code",
+      resources: [claudeResource("h1")],
+      observations: { "h1:claude": new Error("timed out") },
+    },
+    broken: { displayName: "Broken", resources: new Error("boom"), observations: {} },
+  });
+  const snapshot = await loadSnapshot(sdk, false, () => 5);
+  assert.equal(snapshot.providers.length, 1);
+  assert.equal(snapshot.providers[0]?.status, "error");
+  assert.equal(snapshot.providers[0]?.message, "timed out");
+  assert.equal(snapshot.error, "Broken: boom");
+});
+
+test("without any answering source the per-host read is used", async () => {
+  const { sdk, calls } = sourceSdk([{ id: "h1", name: "OMEN", status: "connected" }], {
+    broken: { displayName: "Broken", resources: new Error("boom"), observations: {} },
+  });
+  await loadSnapshot(sdk, false, () => 5);
+  assert.deepEqual(calls, [{ hostId: "h1", refresh: false }]);
+});
+
+test("carryOver keeps the last good windows when a refresh of that provider fails", () => {
+  const good = entry({ windows: [window("Weekly", 40)], observedAt: 100 });
+  const previous: Snapshot = { providers: [good], fetchedAt: 200, error: null, stale: false };
+  const failed = entry({ status: "error", message: "Rate limited" });
+  const next = carryOver(previous, { providers: [failed], fetchedAt: 300, error: null, stale: false });
+  assert.equal(next.providers[0]?.status, "ok");
+  assert.deepEqual(next.providers[0]?.windows, good.windows);
+  assert.equal(next.providers[0]?.refreshError, "Rate limited");
+  assert.equal(next.providers[0]?.observedAt, 100);
+  assert.equal(next.fetchedAt, 300);
+  // A signed-out provider is not covered up with old numbers.
+  const signedOut = entry({ status: "unauthenticated" });
+  assert.equal(carryOver(previous, { providers: [signedOut], fetchedAt: 300, error: null, stale: false }).providers[0], signedOut);
+});
+
+test("store: loading is true while a read is in flight and watchers hear both changes", async () => {
+  let resolve: (snapshot: Snapshot) => void = () => {};
+  const store = createUsageStore(() => new Promise<Snapshot>((done) => (resolve = done)));
+  const seen: boolean[] = [];
+  const stop = store.watch(() => seen.push(store.loading));
+  const pending = store.load(true);
+  assert.equal(store.loading, true);
+  resolve({ providers: [], fetchedAt: 1, error: null, stale: false });
+  await pending;
+  assert.equal(store.loading, false);
+  assert.deepEqual(seen, [true, false]);
+  stop();
 });

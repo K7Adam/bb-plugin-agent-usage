@@ -2,7 +2,7 @@
 // fling velocity, the dismiss target and the drop that docks, snaps to a
 // preset or hides the pill.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from "react";
 
 import type { DeviceLayout } from "../device-layout.ts";
 import {
@@ -77,11 +77,6 @@ export function usePillDrag({
   // The dismiss target highlights while the pill hovers over it.
   const [dismissHot, setDismissHot] = useState(false);
 
-  // Keep a live drag inside the visible box if the viewport changes
-  // mid-gesture (orientation flip, keyboard animation).
-  useEffect(() => {
-    setDragPos((pos) => (pos === null ? pos : { ...pos, ...clampDrag(pos.left, pos.top, pos.w, pos.h, vp) }));
-  }, [vp]);
 
   /** Commit a released drag: dismiss target → preset magnet → edge dock,
    * with fling velocity picking the edge it flies toward (chat-head rule).
@@ -180,8 +175,12 @@ export function usePillDrag({
   /** True while a click right after a drag must be ignored. */
   const suppressesClick = (timeStamp: number) => timeStamp < suppressUntil.current;
 
+  // Keep a live drag inside the visible box if the viewport changes
+  // mid-gesture (orientation flip, keyboard animation).
+  const shownPos = dragPos === null ? null : { ...dragPos, ...clampDrag(dragPos.left, dragPos.top, dragPos.w, dragPos.h, vp) };
+
   return {
-    dragPos,
+    dragPos: shownPos,
     dismissHot,
     suppressesClick,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },

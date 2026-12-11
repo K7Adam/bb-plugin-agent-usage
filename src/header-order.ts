@@ -1,8 +1,9 @@
-// Order and compact formatting of usage summaries in the thread header. The
-// provider the thread runs on matters most in that moment, so it always leads
-// and is never folded into "+n". The rest follow: on a phone the ones closest
-// to their limit (only a few fit), on a desktop the pill's order so every entry
-// keeps its place. Failed reads go last, except for the thread's own provider.
+// Order of the usage rings in the thread header and the composer, and the slot
+// they register in. The provider the thread runs on matters most in that
+// moment, so it always leads and is never folded into "+n". The rest follow:
+// on a phone the ones closest to their limit, on a desktop the pill's order so
+// every entry keeps its place. Failed reads go last, except for the thread's
+// own provider.
 //
 // Pure module: runs under node --test.
 
@@ -35,69 +36,36 @@ export function orderHeaderRings<T extends OrderableRing>(
   return { shown, hidden: ordered.length - shown.length };
 }
 
-export interface HeaderActionEntry extends OrderableRing {
-  displayName: string;
-  summary: string;
-}
-
-/** Short label for the `experimental_threadAction` header button. */
-export function formatHeaderActionLabel(
-  shown: readonly HeaderActionEntry[],
-  hidden: number,
-  options: { loading: boolean; compact: boolean },
-): string {
-  if (shown.length === 0) return options.loading ? "Usage …" : "Usage";
-  const lead = shown[0]!;
-  const pct = (entry: HeaderActionEntry) => (entry.failed ? "!" : `${entry.left}%`);
-  if (options.compact) {
-    const restCount = shown.length - 1 + hidden;
-    return restCount > 0 ? `${pct(lead)} · +${restCount}` : pct(lead);
-  }
-  const parts = shown.slice(0, 3).map(pct);
-  const extra = Math.max(0, shown.length - 3) + hidden;
-  if (extra > 0) parts.push(`+${extra}`);
-  return parts.join(" · ");
-}
-
-/** Detail line / tooltip summarizing every ordered provider for the header action. */
-export function formatHeaderActionDetail(
-  ordered: readonly HeaderActionEntry[],
-  currentProviderId: string | null,
-): string | undefined {
-  if (ordered.length === 0) return undefined;
-  return ordered
-    .map((entry) =>
-      entry.providerId === currentProviderId ? `${entry.summary} (this thread)` : entry.summary,
-    )
-    .join(" · ");
-}
-
 export interface LegacyThreadHeaderActionRegistration<TComponent> {
   id: string;
   title: string;
   component: TComponent;
 }
 
-export interface HeaderUsageSlots<TComponent, TModern> {
-  experimental_threadHeaderAction?(
-    registration: LegacyThreadHeaderActionRegistration<TComponent>,
-  ): void;
-  experimental_threadAction(registration: TModern): void;
+export interface HeaderUsageSlots<TComponent, TSegment> {
+  experimental_threadHeaderAction?(registration: LegacyThreadHeaderActionRegistration<TComponent>): void;
+  experimental_threadContextSegment?(registration: TSegment): void;
 }
 
 /**
- * Registers the ring header component when the host still exposes the legacy
- * `experimental_threadHeaderAction` slot, falling back to `experimental_threadAction`.
+ * Registers the thread's usage rings. bb only draws custom content in the
+ * header through the legacy `experimental_threadHeaderAction` slot, so it is
+ * used while bb still offers it. Without it the rings move to the typed
+ * `experimental_threadContextSegment` above the composer, which also draws a
+ * component; the typed header thread action only draws an icon and a label.
  */
-export function registerHeaderUsageSlot<TComponent, TModern>(
-  slots: HeaderUsageSlots<TComponent, TModern>,
+export function registerHeaderUsageSlot<TComponent, TSegment>(
+  slots: HeaderUsageSlots<TComponent, TSegment>,
   legacy: LegacyThreadHeaderActionRegistration<TComponent>,
-  modern: TModern,
-): "legacy" | "modern" {
+  segment: TSegment,
+): "legacy" | "segment" | "none" {
   if (typeof slots.experimental_threadHeaderAction === "function") {
     slots.experimental_threadHeaderAction(legacy);
     return "legacy";
   }
-  slots.experimental_threadAction(modern);
-  return "modern";
+  if (typeof slots.experimental_threadContextSegment === "function") {
+    slots.experimental_threadContextSegment(segment);
+    return "segment";
+  }
+  return "none";
 }

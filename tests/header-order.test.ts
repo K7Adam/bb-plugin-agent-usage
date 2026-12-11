@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  formatHeaderActionDetail,
-  formatHeaderActionLabel,
-  orderHeaderRings,
-  registerHeaderUsageSlot,
-} from "../src/header-order.ts";
+import { orderHeaderRings, registerHeaderUsageSlot } from "../src/header-order.ts";
 
 const ring = (providerId: string, left: number, failed = false) => ({ providerId, left, failed });
 // alphabetical, as the pill lists them
@@ -56,33 +51,16 @@ test("does not mutate its input", () => {
   assert.equal(JSON.stringify(rings), before);
 });
 
-test("formats compact and desktop labels for the header thread action", () => {
-  const entries = [
-    { providerId: "acp-antigravity", displayName: "Antigravity", left: 35, failed: false, summary: "Antigravity: Weekly, 35% left" },
-    { providerId: "devin-cli", displayName: "Devin", left: 49, failed: false, summary: "Devin: Weekly, 49% left" },
-    { providerId: "claude-code", displayName: "Claude Code", left: 36, failed: false, summary: "Claude Code: Weekly, 36% left" },
-    { providerId: "codex", displayName: "Codex", left: 20, failed: false, summary: "Codex: Weekly, 20% left" },
-  ];
-  assert.equal(formatHeaderActionLabel([], 0, { loading: true, compact: false }), "Usage …");
-  assert.equal(formatHeaderActionLabel([], 0, { loading: false, compact: true }), "Usage");
-  assert.equal(formatHeaderActionLabel(entries.slice(0, 3), 1, { loading: false, compact: true }), "35% · +3");
-  assert.equal(formatHeaderActionLabel(entries, 0, { loading: false, compact: false }), "35% · 49% · 36% · +1");
-  assert.equal(
-    formatHeaderActionDetail(entries.slice(0, 2), "acp-antigravity"),
-    "Antigravity: Weekly, 35% left (this thread) · Devin: Weekly, 49% left",
-  );
-});
-
 test("registerHeaderUsageSlot uses experimental_threadHeaderAction when present", () => {
   const legacyCalls: Array<{ thisObj: unknown; registration: unknown }> = [];
   const modernCalls: unknown[] = [];
   const legacy = { id: "usage", title: "Provider usage", component: () => null };
-  const modern = { id: "usage", title: "Provider usage", placement: "header" as const };
+  const modern = { id: "usage", title: "Provider usage", group: "usage" };
   const slots = {
     experimental_threadHeaderAction(registration: unknown) {
       legacyCalls.push({ thisObj: this, registration });
     },
-    experimental_threadAction(registration: unknown) {
+    experimental_threadContextSegment(registration: unknown) {
       modernCalls.push(registration);
     },
   };
@@ -95,19 +73,24 @@ test("registerHeaderUsageSlot uses experimental_threadHeaderAction when present"
   assert.equal(modernCalls.length, 0);
 });
 
-test("registerHeaderUsageSlot falls back to experimental_threadAction when legacy slot is absent", () => {
+test("registerHeaderUsageSlot falls back to the context segment when the legacy slot is absent", () => {
   const modernCalls: Array<{ thisObj: unknown; registration: unknown }> = [];
   const legacy = { id: "usage", title: "Provider usage", component: () => null };
-  const modern = { id: "usage", title: "Provider usage", placement: "header" as const };
+  const modern = { id: "usage", title: "Provider usage", group: "usage" };
   const slots = {
-    experimental_threadAction(registration: unknown) {
+    experimental_threadContextSegment(registration: unknown) {
       modernCalls.push({ thisObj: this, registration });
     },
   };
 
   const result = registerHeaderUsageSlot(slots, legacy, modern);
-  assert.equal(result, "modern");
+  assert.equal(result, "segment");
   assert.equal(modernCalls.length, 1);
   assert.equal(modernCalls[0]?.thisObj, slots);
   assert.equal(modernCalls[0]?.registration, modern);
+});
+
+test("registerHeaderUsageSlot registers nothing on a bb with neither slot", () => {
+  const legacy = { id: "usage", title: "Provider usage", component: () => null };
+  assert.equal(registerHeaderUsageSlot({}, legacy, { id: "usage" }), "none");
 });

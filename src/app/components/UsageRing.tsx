@@ -3,7 +3,8 @@ import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/ap
 
 import type { ColorMode, IconMode, IconTone, Size } from "../../settings-schema.ts";
 import type { ProviderRef } from "../model.ts";
-import { iconToneOf } from "../tone.ts";
+import type { RingState } from "../ring.ts";
+import { alarmTrack, COLORS, iconToneOf, tone, type ToneConfig } from "../tone.ts";
 
 export const SCALE: Record<
   Size,
@@ -24,41 +25,100 @@ export const SCALE: Record<
 
 export type Scale = (typeof SCALE)[Size];
 
-const RING_CIRC = 2 * Math.PI * 10;
+const RADIUS = 10;
+const RING_CIRC = 2 * Math.PI * RADIUS;
 
+/** The "!" badge of an exhausted or critical ring: the cue that does not rely on color. */
+function AlarmGlyph({ size }: { size: number }) {
+  const badge = Math.max(7, Math.round(size * 0.46));
+  return (
+    <span
+      aria-hidden="true"
+      className="au-glyph absolute grid place-items-center rounded-full font-bold leading-none ring-1 ring-popover"
+      style={{
+        width: badge,
+        height: badge,
+        right: -badge / 4,
+        top: -badge / 4,
+        fontSize: Math.max(6, badge - 2),
+        background: COLORS.critical,
+        color: "var(--destructive-foreground)",
+      }}
+    >
+      !
+    </span>
+  );
+}
+
+/**
+ * A quota ring: the arc is the share left of the driving window. Exhausted and
+ * critical rings get a red track and a "!" badge, a failed read a dashed track
+ * and no arc, a stale reading a faded arc. With `meterText` the ring is a meter
+ * for assistive technology; without it, it is decoration and the control
+ * around it carries the text.
+ */
 export function UsageRing({
-  left,
-  color,
+  ring,
+  cfg,
   size,
   stroke,
+  meterText,
   children,
 }: {
-  left: number;
-  color: string;
+  ring: RingState;
+  cfg: ToneConfig;
   size: number;
   stroke: number;
+  meterText?: string;
   children?: ReactNode;
 }) {
+  const color = tone(ring.level, cfg);
+  const failed = ring.level === "failed";
+  const alarm = alarmTrack(ring.level, cfg);
+  const semantics =
+    meterText === undefined
+      ? { "aria-hidden": true as const }
+      : failed
+        ? { role: "img", "aria-label": meterText }
+        : {
+            role: "meter",
+            "aria-valuemin": 0,
+            "aria-valuemax": 100,
+            "aria-valuenow": ring.left,
+            "aria-valuetext": meterText,
+          };
   return (
-    <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+    <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }} {...semantics}>
       <svg viewBox="0 0 24 24" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth={stroke} />
         <circle
           cx="12"
           cy="12"
-          r="10"
+          r={RADIUS}
           fill="none"
-          stroke={color}
+          className={alarm ? "au-ring-track au-ring-alarm" : "au-ring-track"}
+          stroke={alarm ? COLORS.critical : "currentColor"}
+          strokeOpacity={alarm ? (ring.level === "exhausted" ? 0.9 : 0.35) : failed ? 0.55 : 0.15}
           strokeWidth={stroke}
-          strokeLinecap={left >= 99.5 ? "butt" : "round"}
-          strokeDasharray={RING_CIRC}
-          strokeDashoffset={RING_CIRC * (1 - left / 100)}
-          style={{
-            transition: "stroke-dashoffset 600ms ease-out, stroke 300ms ease",
-          }}
+          strokeDasharray={failed ? "2.6 2.4" : undefined}
         />
+        {!failed && ring.left > 0 && (
+          <circle
+            cx="12"
+            cy="12"
+            r={RADIUS}
+            fill="none"
+            className="au-ring-arc"
+            stroke={color}
+            strokeOpacity={ring.asOf === null ? 1 : 0.5}
+            strokeWidth={stroke}
+            strokeLinecap={ring.left >= 99.5 ? "butt" : "round"}
+            strokeDasharray={RING_CIRC}
+            strokeDashoffset={RING_CIRC * (1 - ring.left / 100)}
+          />
+        )}
       </svg>
       {children}
+      {(ring.level === "critical" || ring.level === "exhausted") && <AlarmGlyph size={size} />}
     </span>
   );
 }
@@ -67,27 +127,29 @@ export function UsageRing({
 export function RingContent({
   config,
   provider,
-  color,
+  ring,
   iconClassName,
   dotClassName,
 }: {
-  config: { iconMode: IconMode; iconTone: IconTone; colorMode: ColorMode };
+  config: { iconMode: IconMode; iconTone: IconTone; colorMode: ColorMode; customColor: string };
   provider: ProviderRef;
-  color: string;
+  ring: RingState;
   iconClassName: string;
   dotClassName: string;
 }) {
+  const color = tone(ring.level, config);
   if (config.iconMode === "dot") {
-    return <span className={dotClassName} style={{ background: color }} />;
+    return <span aria-hidden="true" className={dotClassName} style={{ background: color }} />;
   }
   if (config.iconMode !== "icon") return null;
   const iconTone = iconToneOf(config);
   return (
     <span
-      className="grid place-items-center"
+      aria-hidden="true"
+      className={`grid place-items-center ${ring.level === "failed" ? "opacity-60" : ""}`}
       style={
         iconTone === "mono"
-          ? { color: "var(--muted-foreground, #a1a1aa)", filter: "grayscale(1)" }
+          ? { color: COLORS.muted, filter: "grayscale(1)" }
           : iconTone === "ring"
             ? { color }
             : undefined

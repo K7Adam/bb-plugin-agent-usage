@@ -16,6 +16,8 @@ export function entry(overrides: Partial<ProviderEntry> = {}): ProviderEntry {
     accountEmail: null,
     windows: [],
     accountKey: null,
+    observedAt: null,
+    refreshError: null,
     alsoOnHosts: [],
     issuesOnHosts: [],
     provider: { id: "devin-cli" },

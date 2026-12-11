@@ -1,22 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { HEADER_PANEL_EVENT, buildHeaderActionItem, headerLayout } from "../src/app/header-action.ts";
-import { nudgeDock } from "../src/app/keyboard-dock.ts";
+import { moveAnnouncement, nudgeDock, presetDock } from "../src/app/keyboard-dock.ts";
 import {
-  anchoredPopoverStyle,
-  cornerPopoverStyle,
   dockStyle,
+  dropdownPosition,
+  popupArea,
   popupPosition,
   positionStyle,
   previewDockAnchor,
   settleStyle,
-  sheetStyle,
-  tooltipAnchor,
-  trackPopup,
   transitionFor,
   type Box,
 } from "../src/app/placement.ts";
+import { summarizeRings, summaryLabel } from "../src/app/summary.ts";
 import { fullViewport, SPRING_EASE } from "../src/overlay-math.ts";
 import { config, entry, window } from "./fixtures.ts";
 
@@ -40,12 +37,6 @@ test("dockStyle and positionStyle keep the pill inside the safe area", () => {
   assert.match(String(bottomRight.top), /calc\(800px - env\(safe-area-inset-bottom\)\)/);
   assert.equal(bottomRight.transition, "none");
   assert.match(String(positionStyle("top-left", vp).left), /^max\(/);
-});
-
-test("tooltipAnchor opens away from the hugged edge", () => {
-  assert.equal(tooltipAnchor({ orientation: "horizontal", position: "bottom-right" }).bottom, "calc(100% + 7px)");
-  assert.equal(tooltipAnchor({ orientation: "horizontal", position: "top-left" }).top, "calc(100% + 7px)");
-  assert.equal(tooltipAnchor({ orientation: "vertical", position: "top-left" }).left, "calc(100% + 7px)");
 });
 
 test("popupPosition for each dock edge", () => {
@@ -81,20 +72,25 @@ test("popupPosition clamps into a keyboard-shrunk viewport", () => {
   assert.deepEqual(position, { left: 80, top: 108 });
 });
 
-test("sheet and popover geometry", () => {
-  assert.deepEqual(sheetStyle({ w: 390, h: 600, offX: 0, offY: 50 }), {
-    position: "fixed",
-    left: 0,
-    width: 390,
-    top: 650,
-    transform: "translateY(-100%)",
-    maxHeight: 480,
-    paddingBottom: "env(safe-area-inset-bottom)",
-    zIndex: 1001,
-  });
-  assert.equal(anchoredPopoverStyle(box(800, 10, 60, 28), vp).left, 560);
-  assert.equal(anchoredPopoverStyle(null, vp).top, 54);
-  assert.equal(cornerPopoverStyle(vp).left, 688);
+test("popupArea opens beside a docked pill and away from a preset's edge", () => {
+  const at = (edge: "left" | "right" | "top" | "bottom") => popupArea({ dock: { edge, t: 0.5 }, position: "bottom-right" });
+  assert.deepEqual([at("left"), at("right"), at("top"), at("bottom")], ["inline-end", "inline-start", "block-end", "block-start"]);
+  assert.equal(popupArea({ dock: null, position: "bottom-right" }), "block-start span-inline-start");
+  assert.equal(popupArea({ dock: null, position: "top-left" }), "block-end span-inline-end");
+  assert.equal(popupArea({ dock: null, position: "top-center" }), "block-end span-all");
+});
+
+test("dropdownPosition: below and right-aligned, above when there is no room", () => {
+  const popover = { width: 300, height: 200 };
+  assert.deepEqual(dropdownPosition(box(800, 10, 60, 28), popover, vp), { left: 560, top: 44 });
+  assert.deepEqual(dropdownPosition(box(800, 700, 60, 28), popover, vp), { left: 560, top: 494 });
+  assert.deepEqual(dropdownPosition(box(800, 700, 60, 28), popover, vp, "above"), { left: 560, top: 494 });
+  assert.deepEqual(dropdownPosition(box(800, 100, 60, 28), popover, vp, "above"), { left: 560, top: 134 });
+  // Clamped into the visible box on a narrow screen.
+  assert.deepEqual(dropdownPosition(box(10, 10, 60, 28), popover, fullViewport(390, 700)), { left: 8, top: 44 });
+});
+
+test("previewDockAnchor draws a dragged dock at its edge", () => {
   assert.deepEqual(previewDockAnchor({ edge: "bottom", t: 0.25 }), { left: "25%", bottom: "6%", transform: "translateX(-50%)" });
   assert.equal(previewDockAnchor(null), null);
 });
@@ -111,51 +107,50 @@ test("nudgeDock moves along the edge and switches across it", () => {
   assert.equal(nudgeDock(dock, "Enter", false, "horizontal"), null);
 });
 
-const snapshotOf = (...providers: ReturnType<typeof entry>[]) => ({ providers, fetchedAt: 0, error: null, stale: false });
-
-test("header layout: the thread's provider leads, failures read as status", () => {
-  const snapshot = snapshotOf(
-    entry({ key: "a", providerId: "claude-code", displayName: "Claude", windows: [window("Weekly", 30)] }),
-    entry({ key: "b", windows: [window("Weekly quota", 90)] }),
-    entry({ key: "c", providerId: "codex", displayName: "Codex", status: "expired" }),
-  );
-  const { shown, ordered } = headerLayout(snapshot, config(), { currentProviderId: "devin-cli", compact: false });
-  assert.deepEqual(
-    shown.map((ring) => [ring.providerId, ring.left, ring.failed]),
-    [
-      ["devin-cli", 10, false],
-      ["claude-code", 70, false],
-      ["codex", 0, true],
-    ],
-  );
-  assert.equal(ordered[2]?.summary, "Codex: Session expired — sign in again.");
-  assert.equal(ordered[0]?.summary, "Devin: Weekly quota, 10% left");
+test("presetDock gives a preset pill the dock it sits at, so the arrows can move it", () => {
+  assert.deepEqual(presetDock("bottom-right", "horizontal", 0.9), { edge: "bottom", t: 0.9 });
+  assert.deepEqual(presetDock("top-left", "horizontal", 0.1), { edge: "top", t: 0.1 });
+  assert.deepEqual(presetDock("top-left", "vertical", 0.1), { edge: "left", t: 0.1 });
+  assert.deepEqual(presetDock("bottom-right", "vertical", 1.2), { edge: "right", t: 0.97 });
 });
 
-test("header action: label, detail and destructive when the worst ring is critical", () => {
-  const run = () => {};
-  const healthy = buildHeaderActionItem(
-    { config: config(), snapshot: snapshotOf(entry({ windows: [window("Weekly", 50)] })), loading: false, currentProviderId: "devin-cli" },
-    run,
+test("moveAnnouncement says where a keyboard move took the pill", () => {
+  const dock = { edge: "bottom" as const, t: 0.5 };
+  assert.equal(moveAnnouncement(dock, "top:0.5000", "ArrowUp"), "Usage pill docked top");
+  assert.equal(moveAnnouncement(dock, "bottom:0.4700", "ArrowLeft"), "Usage pill moved left");
+  assert.equal(moveAnnouncement({ edge: "bottom", t: 0.97 }, "bottom:0.9700", "ArrowRight"), "Usage pill is at the end of the bottom edge");
+  assert.equal(moveAnnouncement({ edge: "left", t: 0.03 }, "left:0.0300", "ArrowUp"), "Usage pill is at the start of the left edge");
+});
+
+const snapshotOf = (...providers: ReturnType<typeof entry>[]) => ({ providers, fetchedAt: 0, error: null, stale: false });
+
+test("summarizeRings: the provider in focus leads, a compact display folds the rest into +n", () => {
+  const snapshot = snapshotOf(
+    entry({ key: "a", providerId: "claude-code", displayName: "Claude", windows: [window("Weekly", 30)] }),
+    entry({ key: "b", windows: [window("Weekly quota", 97)] }),
+    entry({ key: "c", providerId: "codex", displayName: "Codex", status: "expired" }),
   );
-  assert.equal(healthy.label, "50%");
-  assert.equal(healthy.detail, "Devin: Weekly, 50% left (this thread)");
-  assert.equal(healthy.variant, "default");
-  assert.equal(healthy.run, run);
-  const critical = buildHeaderActionItem(
-    { config: config(), snapshot: snapshotOf(entry({ windows: [window("Weekly", 96)] })), loading: false, currentProviderId: null },
-    run,
+  const full = summarizeRings(snapshot, config(), { focusProviderId: "devin-cli", compact: false, now: 0 });
+  assert.deepEqual(
+    full.shown.map((ring) => [ring.providerId, ring.left, ring.ring.level]),
+    [
+      ["devin-cli", 3, "critical"],
+      ["claude-code", 70, "ok"],
+      ["codex", 0, "failed"],
+    ],
   );
-  assert.equal(critical.variant, "destructive");
-  const failedOnly = buildHeaderActionItem(
-    { config: config(), snapshot: snapshotOf(entry({ status: "error" })), loading: false, currentProviderId: null },
-    run,
+  assert.equal(full.hidden, 0);
+
+  const compact = summarizeRings(snapshot, config(), { focusProviderId: "claude-code", compact: true, now: 0 });
+  assert.deepEqual(compact.shown.map((ring) => ring.providerId), ["claude-code"]);
+  assert.equal(compact.hidden, 2);
+  assert.equal(compact.hiddenAlarm, true);
+  assert.equal(
+    summaryLabel(compact, { focusProviderId: "claude-code", focusLabel: "this thread", loading: false }),
+    "Provider usage. Claude, 70% left (this thread). Devin, 3% left. Codex, session expired, sign in again",
   );
-  assert.equal(failedOnly.variant, "default");
-  assert.equal(failedOnly.label, "!");
-  const loading = buildHeaderActionItem({ config: config(), snapshot: null, loading: true, currentProviderId: null }, run);
-  assert.equal(loading.label, "Usage …");
-  assert.equal(HEADER_PANEL_EVENT, "agent-usage:toggle-header-panel");
+  const empty = summarizeRings(null, config(), { focusProviderId: null, compact: true, now: 0 });
+  assert.equal(summaryLabel(empty, { focusProviderId: null, focusLabel: "", loading: true }), "Provider usage, loading");
 });
 
 test("a drop's settle style only applies to the viewport it was computed for", () => {
@@ -164,33 +159,4 @@ test("a drop's settle style only applies to the viewport it was computed for", (
   assert.equal(settleStyle(settle, fullViewport(1000, 500)), null);
   assert.equal(settleStyle(settle, { ...vp, offY: 40 }), null);
   assert.equal(settleStyle(null, vp), null);
-});
-
-test("the popup is placed again when its height changes", () => {
-  let popup = { width: 300, height: 100 };
-  let onResize: (() => void) | null = null;
-  const frames: (() => void)[] = [];
-  const placed: { left: number; top: number }[] = [];
-  let disconnected = false;
-  const stop = trackPopup({
-    anchor: { dock: null, position: "bottom-right" },
-    vp,
-    measure: () => ({ pill: box(880, 740, 100, 40), popup }),
-    place: (position) => placed.push(position),
-    requestFrame: (callback) => frames.push(callback),
-    cancelFrame: () => {},
-    observeSize: (callback) => {
-      onResize = callback;
-      return () => {
-        disconnected = true;
-      };
-    },
-  });
-  frames[0]?.();
-  assert.deepEqual(placed, [{ left: 680, top: 632 }]);
-  popup = { width: 300, height: 260 };
-  (onResize as (() => void) | null)?.();
-  assert.deepEqual(placed.at(-1), { left: 680, top: 472 });
-  stop();
-  assert.equal(disconnected, true);
 });

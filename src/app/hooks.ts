@@ -1,7 +1,8 @@
 // React hooks shared by the usage displays and the settings section.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
+  experimental_showErrorToast,
   experimental_usePluginId,
   useRealtimeConnectionState,
   useSdk,
@@ -10,10 +11,9 @@ import {
 
 import { createLayoutStore, type DeviceLayout, type FormFactor, type LayoutStorage } from "../device-layout.ts";
 import type { ViewportBox } from "../overlay-math.ts";
-import type { Snapshot } from "./model.ts";
 import type { SettingValues } from "../settings-schema.ts";
 import { fallbackLayout, parseOverlayConfig, type OverlayConfig } from "./overlay-config.ts";
-import { createUsageStore, loadSnapshot, type UsageSdk, type UsageStore } from "./snapshot.ts";
+import { createUsageStore, loadSnapshot, usageSdkOf, type UsageSdk, type UsageStore } from "./snapshot.ts";
 
 /** Reactive media query — re-renders when the viewport crosses the query. */
 export function useMediaQuery(query: string): boolean {
@@ -35,7 +35,7 @@ export function useMediaQuery(query: string): boolean {
  * layout viewport. Falls back to window.inner* on desktop. Keeping every
  * pill position relative to this box is what makes the overlay stay stable
  * while the keyboard opens/closes or the device rotates. */
-function readViewport(): ViewportBox {
+export function readViewport(): ViewportBox {
   if (typeof window === "undefined") return { w: 0, h: 0, offX: 0, offY: 0 };
   const vv = window.visualViewport;
   return vv !== null && vv !== undefined
@@ -146,37 +146,20 @@ function usageStore(sdk: UsageSdk): UsageStore {
  * becomes visible again, after a dropped connection and when hosts change. */
 export function useUsageSnapshot(active: boolean, minutes: number) {
   const sdk = useSdk();
-  const store = usageStore(sdk);
+  const store = usageStore(usageSdkOf(sdk));
   const connection = useRealtimeConnectionState();
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(store.snapshot);
-  const [loading, setLoading] = useState(false);
-  const lastFetch = useRef(store.snapshot?.fetchedAt ?? 0);
-
-  useEffect(
-    () =>
-      store.subscribe((next) => {
-        lastFetch.current = next.fetchedAt;
-        setSnapshot(next);
-      }),
-    [store],
-  );
+  const snapshot = useSyncExternalStore(store.watch, () => store.snapshot);
+  const loading = useSyncExternalStore(store.watch, () => store.loading);
 
   const refresh = useCallback(
     async (force = false) => {
-      setLoading(true);
-      try {
-        const next = await store.load(force);
-        lastFetch.current = next.fetchedAt;
-        setSnapshot(next);
-      } finally {
-        setLoading(false);
-      }
+      await store.load(force);
     },
     [store],
   );
 
   const intervalMs = minutes * 60_000;
-  const stale = useCallback(() => Date.now() - lastFetch.current >= intervalMs, [intervalMs]);
+  const stale = useCallback(() => Date.now() - (store.snapshot?.fetchedAt ?? 0) >= intervalMs, [store, intervalMs]);
 
   // Poll only while the window is visible; re-fetch on focus when stale.
   useEffect(() => {
@@ -217,27 +200,39 @@ export function useUsageSnapshot(active: boolean, minutes: number) {
   return { snapshot, loading, refresh };
 }
 
-/** Calls `onEscape` on the Escape key while `open`. */
-export function useEscape(open: boolean, onEscape: () => void): void {
+/** The current time, read when the component mounts and every `everyMs` after, so ages stay true. */
+export function useNow(everyMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onEscape();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onEscape]);
+    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs]);
+  return now;
+}
+
+/** Open state, ids and the trigger ref of a trigger and the details it opens. */
+export function useDetailsSurface() {
+  const id = useId().replace(/[^\w-]/g, "");
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  return { open, setOpen, close, trigger, anchorName: `--au-${id}`, titleId: `au-title-${id}` };
 }
 
 export function useWriteSetting() {
   const sdk = useSdk();
   const pluginId = experimental_usePluginId();
   const [saving, setSaving] = useState(false);
+  // Resolves false after showing bb's error toast, so callers can roll back.
   const set = useCallback(
-    async (key: string, value: string | number | boolean) => {
+    async (key: string, value: string | number | boolean): Promise<boolean> => {
       setSaving(true);
       try {
         await sdk.plugins.updateSettings({ pluginId, values: { [key]: value } });
+        return true;
+      } catch (error) {
+        experimental_showErrorToast({ error, fallbackMessage: "Could not save the usage setting" });
+        return false;
       } finally {
         setSaving(false);
       }

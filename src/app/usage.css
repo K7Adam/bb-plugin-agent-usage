@@ -1,0 +1,109 @@
+/*
+ * Static styles the utility classes cannot express: anchor positioning of the
+ * desktop popover, the phone sheet as a modal dialog, ring motion and forced
+ * colors. bb does not scope an imported stylesheet, so every class carries the
+ * au- prefix.
+ */
+
+/* The desktop details popover sits next to its trigger with CSS anchor
+ * positioning. Browsers without it keep the measured placement the component
+ * sets inline (see placement.ts). */
+@supports (position-area: block-end) {
+  .au-anchor {
+    anchor-name: var(--au-anchor);
+  }
+
+  .au-popover {
+    position-anchor: var(--au-anchor);
+    position-area: var(--au-area, block-end span-inline-start);
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto;
+    margin: 6px;
+    max-block-size: calc(100dvh - 12px);
+  }
+}
+
+.au-popover {
+  overscroll-behavior: contain;
+}
+
+/* The trigger tip: a manual popover beside the trigger. It only renders where
+ * anchor positioning exists (TriggerTip checks), so the rules need no gate. */
+.au-tip {
+  position-anchor: var(--au-anchor);
+  position-area: var(--au-tip-area, block-end span-inline-start);
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  inset: auto;
+  margin: 6px;
+  overflow: visible;
+}
+
+/* The phone bottom sheet is a modal dialog: the page behind is inert, Esc and
+ * the back gesture close it, and focus returns to the trigger. */
+dialog.au-sheet {
+  inset-block: auto 0;
+  margin: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  max-block-size: 85dvh;
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+dialog.au-sheet:modal {
+  overscroll-behavior: contain;
+}
+
+/* The scrim color comes from the component (bb's own sheets use black/40). */
+dialog.au-sheet::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Rings: the arc moves only for people who did not ask for reduced motion. */
+.au-ring-arc {
+  transition: stroke 300ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .au-ring-arc {
+    transition:
+      stroke-dashoffset 600ms ease-out,
+      stroke 300ms ease;
+  }
+
+  /* A critical chip pulses three times, then stays still (WCAG 2.2.2). */
+  .au-pulse {
+    animation: au-pulse 1.6s ease-in-out 3;
+  }
+}
+
+@keyframes au-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (forced-colors: active) {
+  .au-ring-track {
+    stroke: GrayText;
+  }
+
+  .au-ring-arc {
+    stroke: CanvasText;
+  }
+
+  .au-ring-alarm {
+    stroke: Mark;
+  }
+
+  .au-glyph {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+
+  .au-bar {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
