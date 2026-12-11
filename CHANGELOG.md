@@ -2,6 +2,12 @@
 
 Each release is tagged `vX.Y.Z` on its `chore: release X.Y.Z` commit.
 
+## 0.5.0 - 2026-12-11
+
+- Remove the Google Antigravity provider (`antigravity-cli`). bb now ships Antigravity as its own `acp-antigravity` provider when `agy` is installed, including its quota, so Antigravity appeared twice. Its dialect, skill discovery, usage reader, legacy `agy_acp_server` handling and the `antigravityCommand` and `antigravitySandbox` settings are gone. Threads started on `antigravity-cli` cannot be continued. Start new ones on bb's built-in provider.
+- The plugin is now named "Devin for bb". Its id stays `agent-usage`, so settings and Devin threads carry over.
+- The usage display keeps showing every provider that reports usage to bb, including bb's Antigravity.
+
 ## 0.4.0 - 2026-11-26
 
 - Show the header usage rings on the new-thread composer too. The provider selected there leads the rings until the first message creates a thread.

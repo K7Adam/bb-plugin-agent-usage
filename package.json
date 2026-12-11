@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-agent-usage",
-  "version": "0.4.0",
-  "description": "Devin and Google Antigravity as bb ACP providers, with their plan usage in bb's usage panel.",
+  "version": "0.5.0",
+  "description": "Devin as a bb ACP provider, with its plan usage in bb's usage panel.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -13,8 +13,8 @@
     "bbPluginSdk": ">=0.6.189"
   },
   "bb": {
-    "name": "Devin & Antigravity",
-    "description": "Run Devin and Google Antigravity as bb providers over ACP, and see each plan's daily, 5-hour and weekly quota in bb's usage panel.",
+    "name": "Devin for bb",
+    "description": "Run Devin as a bb provider over ACP, and see its daily and weekly quota in bb's usage panel.",
     "branding": {
       "icon": "./assets/icons/devin.svg"
     },
