@@ -2,6 +2,11 @@
 
 Each release is tagged `vX.Y.Z` on its `chore: release X.Y.Z` commit.
 
+## 0.5.1 - 2026-12-11
+
+- `@get-bb/plugin-sdk` 0.6.255, the SDK of the current bb.
+- The thread-header usage rings keep the legacy `experimental_threadHeaderAction` slot while bb still offers it. The `placement: "header"` thread action can only draw an icon and a label, so it stays the fallback for a bb without the legacy slot.
+
 ## 0.5.0 - 2026-12-11
 
 - Remove the Google Antigravity provider (`antigravity-cli`). bb now ships Antigravity as its own `acp-antigravity` provider when `agy` is installed, including its quota, so Antigravity appeared twice. Its dialect, skill discovery, usage reader, legacy `agy_acp_server` handling and the `antigravityCommand` and `antigravitySandbox` settings are gone. Threads started on `antigravity-cli` cannot be continued. Start new ones on bb's built-in provider.
