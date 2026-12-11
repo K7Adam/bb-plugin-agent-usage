@@ -4,7 +4,8 @@
 export const DEVIN_PROVIDER_ID = "devin-cli";
 
 // The dialect id names the maintenance hooks registered in host.ts. It must not
-// collide with the bridge's built-in dialects (acp, cursor, grok, omp, opencode).
+// collide with the bridge's built-in dialects (SDK 0.6.255: acp, antigravity, fx,
+// grok, omp, opencode).
 export const DEVIN_DIALECT_ID = "devin-cli";
 
 export const USAGE_PROVIDER_IDS = [DEVIN_PROVIDER_ID] as const;

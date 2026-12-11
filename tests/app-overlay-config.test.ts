@@ -9,7 +9,6 @@ test("empty settings give the schema defaults", () => {
   assert.deepEqual(
     { ...parsed, providers: parsed.providers },
     {
-      enabled: true,
       minutes: 2,
       position: "bottom-right",
       orientation: "horizontal",

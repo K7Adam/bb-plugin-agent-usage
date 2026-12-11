@@ -11,20 +11,20 @@ import {
   type AgentContract,
 } from "../scripts/acp-contract-lib.ts";
 
-// A generic ACP probe, trimmed from what agy 1.5.16 answered on 2026-11-24:
-// skills without a category, as the name filter in builtinCommands expects.
-const agyProbe = {
+// A generic ACP probe whose agent lists skills without a category, as the name
+// filter in builtinCommands expects.
+const acpProbe = {
   initialize: {
     agentCapabilities: {
       loadSession: true,
       sessionCapabilities: { resume: {}, close: {}, load: {}, list: {}, additionalDirectories: {} },
-      _meta: { antigravity: { tier: true, systemPrompt: { append: true } } },
+      _meta: { vendor: { tier: true, systemPrompt: { append: true } } },
     },
-    authMethods: [{ id: "oauth-personal" }, { id: "gemini-api-key" }],
+    authMethods: [{ id: "oauth-personal" }, { id: "vendor-api-key" }],
   },
   sessionNew: {
     configOptions: [
-      { id: "model", category: "model", type: "select", options: [{ value: "gemini-4-neon" }] },
+      { id: "model", category: "model", type: "select", options: [{ value: "vendor-model-7" }] },
       { id: "thought_level", category: "thought_level", type: "select" },
       { id: "mode", category: "mode", type: "select" },
     ],
@@ -39,29 +39,29 @@ test("keyPaths names every leaf and empty object", () => {
   assert.deepEqual(keyPaths(undefined), []);
 });
 
-test("parseHelpFlags reads long flags from agy and devin help", () => {
-  assert.deepEqual(parseHelpFlags(agyProbe.helpText), ["--agent", "--help", "--sandbox"]);
+test("parseHelpFlags reads long flags from ACP agent and devin help", () => {
+  assert.deepEqual(parseHelpFlags(acpProbe.helpText), ["--agent", "--help", "--sandbox"]);
   assert.deepEqual(parseHelpFlags("      --refusal-fallback <MODEL>\n      --cloud\n"), ["--cloud", "--refusal-fallback"]);
 });
 
-test("builtinCommands drops Devin skills by category and agy skills by name", () => {
+test("builtinCommands drops Devin skills by category and other agents' skills by name", () => {
   const devin = [{ name: "compact", category: "Session" }, { name: "research", category: "Skills" }];
   assert.deepEqual(builtinCommands(devin, new Set()), ["/compact"]);
-  assert.deepEqual(builtinCommands(agyProbe.commands, new Set(["my-own-skill"])), ["/compact", "/swarm"]);
+  assert.deepEqual(builtinCommands(acpProbe.commands, new Set(["my-own-skill"])), ["/compact", "/swarm"]);
 });
 
 test("contractOf keeps agent facts and leaves account data out", () => {
-  const contract = contractOf(agyProbe, new Set(["my-own-skill"]));
-  assert.deepEqual(contract.authMethods, ["gemini-api-key", "oauth-personal"]);
+  const contract = contractOf(acpProbe, new Set(["my-own-skill"]));
+  assert.deepEqual(contract.authMethods, ["oauth-personal", "vendor-api-key"]);
   assert.deepEqual(contract.configOptions, ["mode (mode, select)", "model (model, select)", "thought_level (thought_level, select)"]);
   assert.deepEqual(contract.modes, ["default", "plan"]);
   assert.ok(contract.capabilities.includes("sessionCapabilities.resume"));
-  assert.ok(!contract.capabilities.some((path) => path.includes("gemini-4-neon")));
-  assert.ok(!JSON.stringify(contract).includes("gemini-4-neon"));
+  assert.ok(!contract.capabilities.some((path) => path.includes("vendor-model-7")));
+  assert.ok(!JSON.stringify(contract).includes("vendor-model-7"));
 });
 
 test("diffContracts reports what appeared and disappeared per agent and field", () => {
-  const base = contractOf(agyProbe, new Set(["my-own-skill"]));
+  const base = contractOf(acpProbe, new Set(["my-own-skill"]));
   const withFork: AgentContract = {
     ...base,
     capabilities: [...base.capabilities, "sessionCapabilities.fork"],

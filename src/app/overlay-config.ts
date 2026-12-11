@@ -20,7 +20,6 @@ import {
 } from "../settings-schema.ts";
 
 export interface OverlaySettings {
-  enabled: boolean;
   minutes: number;
   position: Position;
   orientation: Orientation;
@@ -80,7 +79,6 @@ export function refreshMinutes(value: unknown): number {
 
 export function parseOverlayConfig(values: SettingValues, layout: DeviceLayout, form: FormFactor): OverlaySettings {
   return {
-    enabled: values?.overlayEnabled !== false,
     minutes: refreshMinutes(values?.overlayRefreshMinutes),
     position: optionOf("overlayPosition", layout.position),
     orientation: optionOf("overlayOrientation", values?.overlayOrientation),
