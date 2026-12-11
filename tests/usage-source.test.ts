@@ -197,3 +197,87 @@ test("an error status from the provider is not asked again on every read", async
   }
   assert.equal(calls.length, 1);
 });
+
+const getId = (handlers: Handlers, resourceId: string, refresh: boolean) =>
+  handlers[GET_RESOURCE]({ resourceId, refresh } as never) as Promise<{
+    observedAt: number | null;
+    usage: { status: string; message?: string };
+  }>;
+
+test("rejects malformed resource ids and hosts that are gone", async () => {
+  const { handlers, calls } = setup({ "devin-cli": devinOk });
+  for (const resourceId of ["not json", "[1,2]", JSON.stringify(["host_1"]), JSON.stringify({ hostId: "host_1" })]) {
+    await assert.rejects(getId(handlers, resourceId, false), /no longer exists/, resourceId);
+  }
+  await assert.rejects(getId(handlers, resourceIdFor("host_gone", "devin-cli"), false), /no longer exists/);
+  assert.equal(calls.length, 0);
+});
+
+test("a disconnected host answers with an error that keeps the last observedAt", async () => {
+  const hosts = [{ id: "host_1", name: "OMEN", status: "connected" }];
+  const { handlers, calls, advance } = setup({ "devin-cli": devinOk }, ["devin-cli"], { hosts });
+  const good = await get(handlers, "devin-cli", false);
+  assert.equal(good.usage.status, "ok");
+  hosts[0] = { id: "host_1", name: "OMEN", status: "disconnected" };
+  advance(CACHE_MS);
+  const offline = await getId(handlers, resourceIdFor("host_1", "devin-cli"), true);
+  assert.equal(offline.usage.status, "error");
+  assert.equal(offline.usage.message, "Machine is disconnected.");
+  assert.equal(offline.observedAt, 1_000_000);
+  assert.equal(calls.length, 1);
+});
+
+test("listResources drops the cached reading of a host that left", async () => {
+  const hosts = [{ id: "host_1", name: "OMEN", status: "connected" }];
+  const { handlers, calls } = setup({ "devin-cli": devinOk }, ["devin-cli"], { hosts });
+  await get(handlers, "devin-cli", false);
+  await get(handlers, "devin-cli", false);
+  assert.equal(calls.length, 1, "the second read is served from the cache");
+  hosts.length = 0;
+  assert.deepEqual((await list(handlers)).resources, []);
+  hosts.push({ id: "host_1", name: "OMEN", status: "connected" });
+  await get(handlers, "devin-cli", false);
+  assert.equal(calls.length, 2, "the pruned reading is read again");
+});
+
+function deferredUsage() {
+  const pending: ((value: Record<string, unknown>) => void)[] = [];
+  return {
+    usageLimits: () => new Promise<Record<string, unknown>>((resolve) => pending.push(resolve)),
+    resolveNext: (value: Record<string, unknown>) => pending.shift()?.(value),
+    waiting: () => pending.length,
+  };
+}
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+test("concurrent reads of one resource share a single request", async () => {
+  const usage = deferredUsage();
+  const { handlers, calls } = setup({}, ["devin-cli"], { usageLimits: usage.usageLimits });
+  const first = get(handlers, "devin-cli", false);
+  await tick();
+  const second = get(handlers, "devin-cli", false);
+  await tick();
+  assert.equal(usage.waiting(), 1);
+  usage.resolveNext({ "devin-cli": devinOk });
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a, b);
+  assert.equal(calls.length, 1);
+});
+
+test("a forced refresh waits for a pending read and asks again when it failed", async () => {
+  const usage = deferredUsage();
+  const { handlers, calls } = setup({}, ["devin-cli"], { usageLimits: usage.usageLimits });
+  const background = get(handlers, "devin-cli", false);
+  await tick();
+  const forced = get(handlers, "devin-cli", true);
+  await tick();
+  assert.equal(calls.length, 1, "the forced read waits for the pending one");
+  usage.resolveNext({ "devin-cli": { status: "error", accountEmail: null, planLabel: null, message: "HTTP 503" } });
+  assert.equal((await background).usage.status, "error");
+  await tick();
+  assert.equal(calls.length, 2, "then it asks the provider itself");
+  assert.equal((calls[1] as { refresh: boolean }).refresh, true);
+  usage.resolveNext({ "devin-cli": devinOk });
+  assert.equal((await forced).usage.status, "ok");
+});
